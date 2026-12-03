@@ -117,7 +117,9 @@
                         <p class="truncate text-sm leading-snug font-semibold text-gray-900">{{ $featuredRfq->title }}</p>
                         <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
                             <span class="tabular"><b class="font-semibold text-gray-900" dir="ltr">{{ $featuredRfq->quantity }}</b> {{ $featuredRfq->unit }}</span>
-                            <span class="font-semibold text-gray-900 tabular">{{ trans_choice('landing.card_quotes', $featuredRfq->quotesCount) }}</span>
+                            @if ($featuredRfq->quotesCount > 0)
+                                <span class="font-semibold text-gray-900 tabular">{{ trans_choice('landing.card_quotes', $featuredRfq->quotesCount) }}</span>
+                            @endif
                         </div>
                     </div>
                 @endif

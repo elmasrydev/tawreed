@@ -45,7 +45,7 @@ return [
     'trust_free_buyers' => 'Free for buyers',
     'hero_image_alt' => 'A restaurant kitchen receiving a fresh-produce delivery',
     'card_label' => 'Latest open request',
-    'card_quotes' => '{0} No quotes yet|{1} :count quote|[2,*] :count quotes',
+    'card_quotes' => '{1} :count quote|[2,*] :count quotes',
 
     'how_eyebrow' => 'How it works',
     'how_title' => 'From request to deal in four steps',

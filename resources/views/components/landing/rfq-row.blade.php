@@ -30,8 +30,10 @@
         @if ($item->quantity !== '')
             <span class="font-semibold text-gray-900 tabular"><span dir="ltr">{{ $item->quantity }}</span> {{ $item->unit }}</span>
         @endif
-        <span class="ms-auto inline-flex items-center gap-1 font-semibold text-brand-700">
-            {{ trans_choice('landing.card_quotes', $item->quotesCount, ['count' => $item->quotesCount]) }}
-        </span>
+        @if ($item->quotesCount > 0)
+            <span class="ms-auto inline-flex items-center gap-1 font-semibold text-brand-700">
+                {{ trans_choice('landing.card_quotes', $item->quotesCount, ['count' => $item->quotesCount]) }}
+            </span>
+        @endif
     </div>
 </article>
