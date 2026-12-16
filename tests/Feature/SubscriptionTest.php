@@ -156,7 +156,7 @@ it('shows the checkout with card payment and the vat-inclusive total', function 
         ->get(route('supplier.subscription.checkout', $this->monthly))
         ->assertOk()
         ->assertSee($this->monthly->name)
-        ->assertSee(__('subscription.card_payment'))
+        ->assertSee(__('subscription.online_payment'))
         ->assertSee(number_format((float) $this->monthly->price_egp * 1.14, 2))
         ->assertSee(route('supplier.subscription.subscribe', $this->monthly));
 });
