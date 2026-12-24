@@ -262,4 +262,13 @@ return [
     'activity_model_TenderApplication' => 'Tender application',
     'activity_model_Testimonial' => 'Testimonial',
     'activity_model_User' => 'User',
+    'record_payment' => 'Record a manual payment',
+    'record_payment_hint' => 'For a supplier who paid outside the site. The plan starts at once, or after the current subscription ends, and the amount counts as revenue on the day it is recorded.',
+    'record_payment_done' => 'Payment recorded and plan started',
+    'amount_received' => 'Amount received',
+    'amount_received_hint' => 'Including 14% VAT.',
+    'payment_method' => 'Payment method',
+    'payment_online' => 'Online payment',
+    'payment_granted' => 'Given by an admin',
+    'transaction_reference_hint' => 'Transfer or receipt number, if any. The same number cannot be recorded twice.',
 ];

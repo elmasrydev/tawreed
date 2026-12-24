@@ -35,7 +35,7 @@ class SubscriptionController extends Controller
             'subscription' => $account['subscription'],
             'account' => $account,
             'lastSubscription' => $account['subscription'] ? null : $supplier->subscriptions()->with('plan')->latest('ends_at')->first(),
-            'isFirstSubscription' => ! $supplier->subscriptions()->exists(),
+            'getsTrial' => ! $supplier->hasPaidForPlan(),
             'invoices' => $supplier->invoices()->with('subscription.plan')->latest('issued_at')->take(12)->get(),
         ]);
     }
@@ -54,7 +54,7 @@ class SubscriptionController extends Controller
             'vat' => $vat,
             'total' => (float) $plan->price_egp + $vat,
             'account' => ShellState::supplierAccount($request->user()),
-            'isFirstSubscription' => ! $request->user()->subscriptions()->exists(),
+            'getsTrial' => ! $request->user()->hasPaidForPlan(),
         ]);
     }
 
@@ -126,7 +126,7 @@ class SubscriptionController extends Controller
     {
         abort_unless($invoice->supplier_id === $request->user()->id, 403);
 
-        $invoice->load(['subscription.plan', 'supplier.supplierProfile']);
+        $invoice->load(['subscription.plan', 'subscription.payment', 'supplier.supplierProfile']);
 
         return Pdf::loadView('supplier.invoice-pdf', ['invoice' => $invoice])
             ->download("{$invoice->number}.pdf");

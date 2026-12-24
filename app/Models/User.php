@@ -170,6 +170,15 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     }
 
     /**
+     * The free trial days of a plan come with the first one a supplier pays
+     * for. Free and granted plans do not use them up.
+     */
+    public function hasPaidForPlan(): bool
+    {
+        return $this->subscriptions()->where('amount_egp', '>', 0)->exists();
+    }
+
+    /**
      * The person's account under the other role: a buyer and a supplier
      * account may share an email or phone.
      *

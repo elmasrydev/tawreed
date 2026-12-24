@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredBuyerController;
 use App\Http\Controllers\Auth\RegisteredSupplierController;
 use App\Http\Controllers\CategoryController;
@@ -58,7 +59,14 @@ Route::middleware('guest')->group(function (): void {
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    Route::get('forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:6,1')->name('password.email');
 });
+
+// Open to signed-in visitors too: the link may be opened while another account is in use.
+Route::get('reset-password/{user}', [PasswordResetController::class, 'edit'])->whereNumber('user')->name('password.reset');
+Route::post('reset-password/{user}', [PasswordResetController::class, 'update'])->whereNumber('user')->middleware('throttle:10,1');
 
 Route::middleware('auth')->group(function (): void {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');

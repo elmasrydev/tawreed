@@ -52,6 +52,11 @@ class LoginRequest extends FormRequest
             throw ValidationException::withMessages(['login' => __('auth.suspended')]);
         }
 
+        // This form has no second step, so it must not let such an admin past it.
+        if ($user->isAdmin() && $user->getAppAuthenticationSecret() !== null) {
+            throw ValidationException::withMessages(['login' => __('auth.admin_two_factor')]);
+        }
+
         Auth::login($user, $this->boolean('remember'));
     }
 

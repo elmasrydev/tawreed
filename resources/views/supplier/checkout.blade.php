@@ -38,7 +38,7 @@
                 <div class="flex flex-col gap-1">
                     <p class="text-[15px] font-semibold text-gray-900">{{ $plan->name }}</p>
                     <p class="text-xs text-gray-500 tabular">{{ __('subscription.per_period', ['days' => $plan->days]) }}</p>
-                    @if ($plan->trial_days > 0 && $isFirstSubscription)
+                    @if ($plan->trial_days > 0 && $getsTrial && ! $plan->isFree())
                         <p class="text-xs font-medium text-success-700">{{ __('subscription.trial_included', ['days' => $plan->trial_days]) }}</p>
                     @endif
                 </div>

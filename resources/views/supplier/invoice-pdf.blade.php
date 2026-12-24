@@ -23,6 +23,9 @@
     <p>
         <strong>{{ $invoice->number }}</strong> <span class="paid">{{ __('subscription.paid') }}</span><br>
         <span class="muted">{{ __('subscription.issued_at') }}: {{ $invoice->issued_at->translatedFormat('j M Y') }}</span>
+        @if ((float) $invoice->total_egp > 0 && $method = $invoice->subscription->payment?->manualMethodLabel())
+            <br><span class="muted">{{ __('subscription.payment_method') }}: {{ $method }}</span>
+        @endif
     </p>
 
     <table>

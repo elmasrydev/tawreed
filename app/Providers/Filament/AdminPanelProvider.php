@@ -104,6 +104,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('testimonials.navigation_group')),
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): Htmlable => app(Vite::class)->fonts())
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View => view('filament.admin.forgot-password-link'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.admin.language-toggle'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

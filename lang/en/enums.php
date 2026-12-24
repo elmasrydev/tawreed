@@ -139,4 +139,10 @@ return [
         'admin_rfq' => 'Purchase requests',
         'admin_discount' => 'Discounted products',
     ],
+    'manual_payment_method' => [
+        'cash' => 'Cash',
+        'bank_transfer' => 'Bank transfer',
+        'instapay' => 'InstaPay',
+        'wallet' => 'Mobile wallet',
+    ],
 ];

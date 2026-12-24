@@ -105,7 +105,7 @@
                                 @if ($plan->description)
                                     <p class="text-xs leading-relaxed text-gray-600">{{ $plan->description }}</p>
                                 @endif
-                                @if ($plan->trial_days > 0 && $isFirstSubscription)
+                                @if ($plan->trial_days > 0 && $getsTrial && ! $plan->isFree())
                                     <p class="text-xs font-medium text-success-700">{{ __('subscription.trial_included', ['days' => $plan->trial_days]) }}</p>
                                 @endif
                                 <div class="mt-auto pt-2">

@@ -72,6 +72,14 @@ class PaymentResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (PaymentStatus $state): string => $state->label())
                     ->color(fn (PaymentStatus $state): string => $state->color()),
+                TextColumn::make('method')
+                    ->label(__('admin.payment_method'))
+                    ->getStateUsing(fn (Payment $record): ?string => match ($record->gateway) {
+                        Payment::MANUAL_GATEWAY => $record->manualMethodLabel(),
+                        'admin' => __('admin.payment_granted'),
+                        'free' => __('common.free'),
+                        default => __('admin.payment_online'),
+                    }),
                 TextColumn::make('provider_transaction_id')
                     ->label(__('admin.transaction_id'))
                     ->searchable()

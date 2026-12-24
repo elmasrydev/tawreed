@@ -28,11 +28,14 @@
                 @enderror
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 text-[13px] text-gray-700">
-                <input type="checkbox" name="remember" value="1" @checked(old('remember'))
-                       class="size-[18px] cursor-pointer rounded border-gray-300 accent-brand-700">
-                {{ __('auth_ui.remember') }}
-            </label>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px]">
+                <label class="flex cursor-pointer items-center gap-2 text-gray-700">
+                    <input type="checkbox" name="remember" value="1" @checked(old('remember'))
+                           class="size-[18px] cursor-pointer rounded border-gray-300 accent-brand-700">
+                    {{ __('auth_ui.remember') }}
+                </label>
+                <a href="{{ route('password.request') }}" class="link">{{ __('auth_ui.forgot_link') }}</a>
+            </div>
         </div>
 
         <button type="submit" class="btn btn-accent h-12 rounded-card text-[15px]">

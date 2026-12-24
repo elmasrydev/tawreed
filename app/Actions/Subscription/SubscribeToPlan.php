@@ -34,8 +34,7 @@ class SubscribeToPlan
             $current = $supplier->activeSubscription();
             $startsAt = $current?->ends_at ?? now();
 
-            $isFirstEver = ! $supplier->subscriptions()->exists();
-            $trialDays = $isFirstEver ? $plan->trial_days : 0;
+            $trialDays = (float) $payment->amount_egp > 0 ? $plan->trialDaysFor($supplier) : 0;
 
             $subscription = Subscription::create([
                 'supplier_id' => $supplier->id,

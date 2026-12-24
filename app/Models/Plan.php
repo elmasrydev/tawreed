@@ -43,6 +43,15 @@ class Plan extends Model
         return (float) $this->price_egp === 0.0;
     }
 
+    /**
+     * Extra days the supplier would get on top of the plan if they paid for
+     * it now.
+     */
+    public function trialDaysFor(User $supplier): int
+    {
+        return $this->isFree() || $supplier->hasPaidForPlan() ? 0 : (int) $this->trial_days;
+    }
+
     protected function description(): Attribute
     {
         return Attribute::get(fn (): ?string => app()->isLocale('ar') ? $this->description_ar : $this->description_en);

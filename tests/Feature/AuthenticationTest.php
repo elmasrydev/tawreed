@@ -33,14 +33,14 @@ it('shows the role chooser with a route to each registration form', function ():
         ->assertSee(route('register.supplier'), false);
 });
 
-it('renders the login form with the email-or-phone field and no password reset link', function (): void {
+it('renders the login form with the email-or-phone field and a password reset link', function (): void {
     $this->get(route('login'))
         ->assertOk()
         ->assertSee(__('auth_ui.login_title'))
         ->assertSee(__('ui.login_field'))
         ->assertSee('name="login"', false)
         ->assertSee('name="remember"', false)
-        ->assertDontSee('password.request');
+        ->assertSee(route('password.request'), false);
 });
 
 it('renders the buyer registration stepper with every field in one form', function (): void {

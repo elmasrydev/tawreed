@@ -355,7 +355,7 @@
                                             {{ __('landing.plan_feature_'.$feature) }}
                                         </li>
                                     @endforeach
-                                    @if ($plan->trial_days > 0)
+                                    @if ($plan->trial_days > 0 && ! $plan->isFree())
                                         <li class="flex items-center gap-2 font-semibold text-success-700">
                                             <x-lucide name="zap" :size="14" />
                                             {{ __('landing.plan_trial', ['days' => $plan->trial_days]) }}

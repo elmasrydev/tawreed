@@ -262,4 +262,13 @@ return [
     'activity_model_TenderApplication' => 'طلب مناقصة',
     'activity_model_Testimonial' => 'رأي عميل',
     'activity_model_User' => 'مستخدم',
+    'record_payment' => 'تسجيل دفع يدوي',
+    'record_payment_hint' => 'لمورّد دفع خارج الموقع. تبدأ الخطة فورًا، أو بعد انتهاء الاشتراك الحالي، ويُحتسب المبلغ ضمن الإيرادات بتاريخ التسجيل.',
+    'record_payment_done' => 'تم تسجيل الدفع وتفعيل الخطة',
+    'amount_received' => 'المبلغ المستلم',
+    'amount_received_hint' => 'شامل ضريبة القيمة المضافة 14%.',
+    'payment_method' => 'طريقة الدفع',
+    'payment_online' => 'دفع إلكتروني',
+    'payment_granted' => 'ممنوحة من الإدارة',
+    'transaction_reference_hint' => 'رقم التحويل أو الإيصال إن وجد. لا يمكن تسجيل الرقم نفسه مرتين.',
 ];

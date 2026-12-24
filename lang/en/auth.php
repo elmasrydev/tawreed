@@ -18,4 +18,5 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
     'password_matches_linked_account' => 'This password is already used by your other account with this email or phone. Choose a different password.',
+    'admin_two_factor' => 'Your account is protected by two-factor sign-in. Please sign in from the admin panel.',
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ManualPaymentMethod;
 use App\Enums\PaymentStatus;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +23,11 @@ class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
     use HasFactory;
+
+    /**
+     * Marks money received outside the site and recorded by an admin.
+     */
+    public const MANUAL_GATEWAY = 'manual';
 
     /**
      * @return array<string, string>
@@ -59,6 +65,16 @@ class Payment extends Model
     public function totalCents(): int
     {
         return (int) round((float) $this->total_egp * 100);
+    }
+
+    /**
+     * How a payment recorded by an admin was made, if this is one.
+     */
+    public function manualMethodLabel(): ?string
+    {
+        return $this->gateway === self::MANUAL_GATEWAY
+            ? ManualPaymentMethod::tryFrom((string) $this->method)?->label()
+            : null;
     }
 
     public function isPaid(): bool

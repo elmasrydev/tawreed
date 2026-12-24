@@ -139,4 +139,10 @@ return [
         'admin_rfq' => 'طلبات الشراء',
         'admin_discount' => 'المنتجات المخفّضة',
     ],
+    'manual_payment_method' => [
+        'cash' => 'نقدًا',
+        'bank_transfer' => 'تحويل بنكي',
+        'instapay' => 'إنستاباي',
+        'wallet' => 'محفظة إلكترونية',
+    ],
 ];
