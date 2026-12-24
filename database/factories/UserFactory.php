@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\AdminPermission;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
@@ -57,7 +58,19 @@ class UserFactory extends Factory
 
     public function admin(): static
     {
-        return $this->state(fn (array $attributes): array => ['role' => UserRole::Admin]);
+        return $this->state(fn (array $attributes): array => ['role' => UserRole::Admin, 'is_super_admin' => true]);
+    }
+
+    /**
+     * An admin limited to some sections of the panel.
+     */
+    public function limitedAdmin(AdminPermission ...$permissions): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => UserRole::Admin,
+            'is_super_admin' => false,
+            'admin_permissions' => array_map(fn (AdminPermission $permission): string => $permission->value, $permissions),
+        ]);
     }
 
     public function suspended(): static

@@ -50,6 +50,7 @@ class AnonymousRfq
         public readonly bool $acceptsQuotes,
         public readonly ?RfqStatus $status,
         public readonly ?Quote $ownQuote,
+        public readonly bool $isTargeted,
     ) {}
 
     /**
@@ -86,6 +87,7 @@ class AnonymousRfq
             ownQuote: $supplier
                 ? $rfq->quotes->firstWhere('supplier_id', $supplier->id)
                 : null,
+            isTargeted: $rfq->isTargeted(),
         );
     }
 

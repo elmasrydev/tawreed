@@ -2,10 +2,13 @@
 
 namespace App\Actions\Subscription;
 
+use App\Enums\NotificationType;
 use App\Enums\SubscriptionStatus;
+use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 
 class SubscribeToPlan
@@ -14,6 +17,8 @@ class SubscribeToPlan
      * Egyptian VAT applied to the subscription fee.
      */
     public const VAT_RATE = 0.14;
+
+    public function __construct(private Notifier $notifier) {}
 
     /**
      * Starts the plan a confirmed payment bought and issues an electronic
@@ -52,6 +57,16 @@ class SubscribeToPlan
                 'total_egp' => $payment->total_egp,
                 'issued_at' => now(),
             ]);
+
+            $this->notifier->send($supplier, NotificationType::SubscriptionUpdated, 'subscription_started', [
+                'plan' => $plan->name,
+                'date' => $subscription->ends_at->toDateString(),
+            ], route('supplier.subscription'));
+
+            $this->notifier->sendToAdmins(NotificationType::AdminSubscription, 'admin_subscription_started', [
+                'company' => $supplier->supplierProfile?->company_name ?? $supplier->name,
+                'plan' => $plan->name,
+            ], SubscriptionResource::getUrl());
 
             return $subscription;
         });

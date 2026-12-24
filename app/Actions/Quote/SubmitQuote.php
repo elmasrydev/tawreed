@@ -2,18 +2,20 @@
 
 namespace App\Actions\Quote;
 
+use App\Enums\NotificationType;
 use App\Enums\QuoteStatus;
 use App\Enums\ReportType;
 use App\Models\Quote;
 use App\Models\Report;
 use App\Models\Rfq;
 use App\Models\User;
+use App\Services\Notifier;
 use App\Support\ContactDetailDetector;
 use Illuminate\Support\Facades\DB;
 
 class SubmitQuote
 {
-    public function __construct(private ContactDetailDetector $detector) {}
+    public function __construct(private ContactDetailDetector $detector, private Notifier $notifier) {}
 
     /**
      * Stores a supplier's quote and refreshes the request's cached counters.
@@ -34,6 +36,11 @@ class SubmitQuote
 
             $this->refreshRfqTotals($rfq);
             $this->flagContactDetails($quote, $supplier, $data);
+
+            $this->notifier->send($rfq->buyer, NotificationType::QuoteReceived, 'quote_received', [
+                'supplier' => $supplier->supplierProfile?->company_name ?? $supplier->name,
+                'title' => $rfq->title,
+            ], route('buyer.rfqs.quotes', $rfq));
 
             return $quote;
         });

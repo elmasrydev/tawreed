@@ -19,7 +19,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 #[Fillable([
-    'buyer_id', 'category_id', 'subcategory_id', 'unit_id', 'governorate_id',
+    'target_supplier_id', 'product_id', 'buyer_id', 'category_id', 'subcategory_id', 'unit_id', 'governorate_id',
     'title', 'product_name', 'specs', 'quantity', 'delivery_date', 'supply_type', 'recurrence_note',
     'quote_deadline', 'notes', 'status',
 ])]
@@ -78,6 +78,33 @@ class Rfq extends Model implements HasMedia
     public function buyer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'buyer_id');
+    }
+
+    /**
+     * The one supplier this request is addressed to, or null when it is open
+     * to every matching supplier.
+     */
+    public function targetSupplier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'target_supplier_id');
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class)->withTrashed();
+    }
+
+    public function isTargeted(): bool
+    {
+        return $this->target_supplier_id !== null;
+    }
+
+    /**
+     * A request addressed to one supplier is kept from every other supplier.
+     */
+    public function isVisibleToSupplier(User $supplier): bool
+    {
+        return ! $this->isTargeted() || $this->target_supplier_id === $supplier->id;
     }
 
     public function category(): BelongsTo
@@ -199,6 +226,15 @@ class Rfq extends Model implements HasMedia
     }
 
     /**
+     * Open requests anyone may see, leaving out those sent to one supplier.
+     */
+    #[Scope]
+    protected function publiclyListed(Builder $query): void
+    {
+        $query->browsable()->whereNull('target_supplier_id');
+    }
+
+    /**
      * Matches the term against the title, the product name and the specs.
      */
     #[Scope]
@@ -223,7 +259,9 @@ class Rfq extends Model implements HasMedia
     /**
      * Requests in the supplier's categories and coverage governorates: the
      * only ones they see in the feed and may quote. A supplier with no
-     * categories on file is matched on coverage alone.
+     * categories on file is matched on coverage alone. A request addressed to
+     * one supplier reaches that supplier whatever their categories, and nobody
+     * else.
      */
     #[Scope]
     protected function matchingSupplier(Builder $query, ?SupplierProfile $profile): void
@@ -237,11 +275,14 @@ class Rfq extends Model implements HasMedia
         $categoryIds = $profile->categories()->pluck('categories.id')->all();
         $governorateIds = $profile->governorates()->pluck('governorates.id')->all();
 
-        $query
-            ->when($categoryIds !== [], fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->whereIn('category_id', $categoryIds)->orWhereIn('subcategory_id', $categoryIds)
-            ))
-            ->when($governorateIds !== [], fn (Builder $query) => $query->whereIn('governorate_id', $governorateIds));
+        $query->where(fn (Builder $either) => $either
+            ->where('target_supplier_id', $profile->user_id)
+            ->orWhere(fn (Builder $public) => $public
+                ->whereNull('target_supplier_id')
+                ->when($categoryIds !== [], fn (Builder $query) => $query->where(
+                    fn (Builder $inner) => $inner->whereIn('category_id', $categoryIds)->orWhereIn('subcategory_id', $categoryIds)
+                ))
+                ->when($governorateIds !== [], fn (Builder $query) => $query->whereIn('governorate_id', $governorateIds))));
     }
 
     /**

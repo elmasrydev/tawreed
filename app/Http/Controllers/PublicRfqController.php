@@ -24,7 +24,7 @@ class PublicRfqController extends Controller
             : null;
 
         $rfqs = Rfq::query()
-            ->browsable()
+            ->publiclyListed()
             ->with(AnonymousRfq::RELATIONS)
             ->when($term, fn ($query) => $query->search($term))
             ->when($category, fn ($query) => $query->inCategory($category))

@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             BusinessTypeSeeder::class,
             GovernorateSeeder::class,
+            IndustrialZoneSeeder::class,
             CategorySeeder::class,
             UnitSeeder::class,
             RejectionReasonSeeder::class,

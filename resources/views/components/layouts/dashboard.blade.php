@@ -52,6 +52,7 @@
 
                 <div class="min-w-0 flex-1">{{ $topbar ?? '' }}</div>
 
+                <x-shell.notification-bell />
                 <x-language-toggle />
             </header>
 

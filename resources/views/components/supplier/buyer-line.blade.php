@@ -6,6 +6,9 @@
         <x-lucide name="lock" :size="12" />
         {{ $item->buyerType() }}
     </span>
+    @if ($item->isTargeted)
+        <x-badge tone="accent" size="sm">{{ __('marketplace.addressed_to_you') }}</x-badge>
+    @endif
     @if ($item->governorate !== '')
         <span aria-hidden="true">·</span>
         <span class="shrink-0">{{ $item->governorate }}</span>

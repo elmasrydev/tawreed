@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SupplierProfiles\Pages;
 
+use App\Filament\Resources\SupplierProfiles\Actions\CatalogActions;
 use App\Filament\Resources\SupplierProfiles\Actions\VerificationActions;
 use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Filament\Resources\Users\UserResource;
@@ -18,6 +19,7 @@ class ViewSupplierProfile extends ViewRecord
     {
         return [
             ...VerificationActions::make(),
+            ...CatalogActions::make(),
             EditAction::make(),
             Action::make('editAccount')
                 ->label(__('admin.edit_account'))

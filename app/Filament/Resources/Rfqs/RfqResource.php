@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\Rfqs;
 
+use App\Actions\Admin\RemoveContent;
+use App\Enums\AdminPermission;
 use App\Enums\RfqStatus;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Rfqs\Pages\ListRfqs;
 use App\Models\Rfq;
 use BackedEnum;
@@ -15,6 +18,8 @@ use Filament\Tables\Table;
 
 class RfqResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Rfq::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
@@ -47,7 +52,7 @@ class RfqResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query
-                ->with(['buyer.buyerProfile', 'category', 'governorate', 'unit']))
+                ->with(['buyer.buyerProfile', 'targetSupplier.supplierProfile', 'category', 'governorate', 'unit']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('title')
@@ -65,6 +70,10 @@ class RfqResource extends Resource
                     ->label(__('admin.category'))
                     ->getStateUsing(fn (Rfq $record): ?string => $record->category?->name)
                     ->placeholder('—'),
+                TextColumn::make('targetSupplier.supplierProfile.company_name')
+                    ->label(__('admin.addressed_to'))
+                    ->placeholder(__('admin.all_suppliers'))
+                    ->toggleable(),
                 TextColumn::make('quotes_count')->label(__('admin.quotes'))->numeric()->sortable(),
                 TextColumn::make('quote_deadline')->label(__('ui.quote_deadline'))->date()->sortable()->placeholder('—'),
                 TextColumn::make('status')
@@ -79,7 +88,13 @@ class RfqResource extends Resource
                     ->options(fn (): array => collect(RfqStatus::cases())
                         ->mapWithKeys(fn (RfqStatus $case): array => [$case->value => $case->label()])->all()),
             ])
-            ->recordActions([DeleteAction::make()]);
+            ->recordActions([
+                DeleteAction::make()->using(function (Rfq $record): bool {
+                    app(RemoveContent::class)->handle($record);
+
+                    return true;
+                }),
+            ]);
     }
 
     public static function canCreate(): bool
@@ -90,5 +105,10 @@ class RfqResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListRfqs::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Rfqs;
     }
 }

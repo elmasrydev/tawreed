@@ -9,6 +9,7 @@ use App\Models\BuyerProfile;
 use App\Models\SupplierProfile;
 use App\Models\User;
 use App\Support\PhoneNumber;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,10 @@ class SaveUserAccount
         return DB::transaction(function () use ($data, $admin, $user): User {
             $isNew = $user === null;
             $user ??= new User(['role' => UserRole::from($data['role'])]);
+
+            if ($user->isAdmin()) {
+                $this->fillAdminAccess($user, $data, $admin);
+            }
 
             $user->fill([
                 'name' => $data['name'],
@@ -59,6 +64,30 @@ class SaveUserAccount
     }
 
     /**
+     * Only a super admin creates or edits admins, and nobody changes their
+     * own access, so there is always a super admin left.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException
+     */
+    private function fillAdminAccess(User $user, array $data, User $admin): void
+    {
+        if (! $admin->isSuperAdmin()) {
+            throw new AuthorizationException;
+        }
+
+        if ($user->is($admin) || ! array_key_exists('is_super_admin', $data)) {
+            return;
+        }
+
+        $user->forceFill([
+            'is_super_admin' => (bool) $data['is_super_admin'],
+            'admin_permissions' => array_values($data['admin_permissions'] ?? []),
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     private function saveBuyerProfile(User $user, array $data): void
@@ -87,7 +116,8 @@ class SaveUserAccount
         $profile = SupplierProfile::create([
             'user_id' => $user->id,
             ...Arr::only($data, [
-                'company_name', 'commercial_reg_no', 'tax_number', 'facility_address',
+                'company_name', 'company_type', 'governorate_id', 'industrial_zone_id',
+                'commercial_reg_no', 'tax_number', 'facility_address',
                 'activity_description', 'payment_method', 'years_active',
             ]),
             'verification_status' => VerificationStatus::Pending,

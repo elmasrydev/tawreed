@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\AdminPermission;
 use App\Models\SupplierDocument;
 use App\Models\User;
 
@@ -13,7 +14,7 @@ class SupplierDocumentPolicy
      */
     public function view(User $user, SupplierDocument $document): bool
     {
-        return $user->isAdmin()
+        return $user->hasAdminPermission(AdminPermission::Suppliers)
             || $user->id === $document->supplierProfile->user_id;
     }
 }

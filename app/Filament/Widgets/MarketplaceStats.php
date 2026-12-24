@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\AdminPermission;
 use App\Enums\RfqStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\Rfqs\RfqResource;
@@ -24,6 +25,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class MarketplaceStats extends StatsOverviewWidget
 {
+    public static function canView(): bool
+    {
+        return (bool) auth()->user()?->hasAdminPermission(AdminPermission::Reports);
+    }
+
     protected static ?int $sort = 1;
 
     /**

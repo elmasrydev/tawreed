@@ -2,12 +2,20 @@
 
 namespace App\Filament\Resources\Subscriptions;
 
+use App\Actions\Subscription\GrantPlan;
+use App\Enums\AdminPermission;
 use App\Enums\SubscriptionStatus;
+use App\Enums\UserRole;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Subscriptions\Pages\ListSubscriptions;
 use App\Models\Invoice;
+use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\SupplierProfile;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -19,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 
 class SubscriptionResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Subscription::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
@@ -102,7 +112,49 @@ class SubscriptionResource extends Resource
                     ->options(fn (): array => collect(SubscriptionStatus::cases())
                         ->mapWithKeys(fn (SubscriptionStatus $case): array => [$case->value => $case->label()])->all()),
             ])
+            ->headerActions([
+                Action::make('grantPlan')
+                    ->label(__('admin.grant_plan'))
+                    ->icon(Heroicon::OutlinedGift)
+                    ->modalDescription(__('admin.grant_plan_hint'))
+                    ->schema([
+                        Select::make('supplier_id')
+                            ->label(__('admin.supplier'))
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search): array => SupplierProfile::query()
+                                ->where('company_name', 'like', "%{$search}%")
+                                ->limit(20)
+                                ->pluck('company_name', 'user_id')
+                                ->all())
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => SupplierProfile::query()->where('user_id', $value)->value('company_name'))
+                            ->required(),
+                        Select::make('plan_id')
+                            ->label(__('admin.plan'))
+                            ->options(fn (): array => Plan::query()->orderBy('sort')->get()->pluck('name', 'id')->all())
+                            ->required(),
+                    ])
+                    ->action(function (array $data, GrantPlan $grantPlan): void {
+                        $grantPlan->byAdmin(
+                            User::query()->role(UserRole::Supplier)->findOrFail($data['supplier_id']),
+                            Plan::findOrFail($data['plan_id']),
+                        );
+
+                        Notification::make()->success()->title(__('admin.grant_plan_done'))->send();
+                    }),
+            ])
             ->recordActions([
+                Action::make('cancel')
+                    ->label(__('admin.cancel_subscription'))
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('admin.cancel_subscription_confirm'))
+                    ->visible(fn (Subscription $record): bool => $record->status !== SubscriptionStatus::Cancelled && $record->ends_at->isFuture())
+                    ->action(function (Subscription $record): void {
+                        $record->update(['status' => SubscriptionStatus::Cancelled, 'ends_at' => now(), 'auto_renew' => false]);
+
+                        Notification::make()->success()->title(__('admin.saved'))->send();
+                    }),
                 Action::make('extend')
                     ->label(__('admin.extend'))
                     ->icon(Heroicon::OutlinedCalendarDays)
@@ -149,5 +201,10 @@ class SubscriptionResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListSubscriptions::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Billing;
     }
 }

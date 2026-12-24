@@ -49,4 +49,9 @@ return [
     'confirm_order' => 'Proceed to payment',
     'checkout_note' => 'Your subscription starts and your electronic invoice is issued as soon as the payment is confirmed.',
     'payment_pending' => 'Your payment is being processed. Your plan will activate as soon as it is confirmed.',
+
+    'free_plan_used' => 'You have already used this free plan. Choose another one.',
+    'free_plan_title' => 'Free plan',
+    'free_plan_body' => 'It starts straight away with nothing to pay, and can be used once.',
+    'start_free' => 'Start the free plan',
 ];

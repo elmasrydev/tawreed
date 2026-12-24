@@ -3,15 +3,20 @@
 namespace App\Actions\Supplier;
 
 use App\Enums\DocumentStatus;
+use App\Enums\NotificationType;
 use App\Enums\SupplierDocumentType;
 use App\Enums\VerificationStatus;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\SupplierDocument;
 use App\Models\SupplierProfile;
+use App\Services\Notifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class UploadSupplierDocument
 {
+    public function __construct(private Notifier $notifier) {}
+
     /**
      * Adds a legal document, or replaces the one of the same type. Any new file
      * needs a fresh review, and a rejected supplier who re-uploads goes back
@@ -33,6 +38,13 @@ class UploadSupplierDocument
 
             if ($profile->verification_status === VerificationStatus::Rejected) {
                 $profile->forceFill(['verification_status' => VerificationStatus::Pending])->save();
+            }
+
+            if (! auth()->user()?->isAdmin()) {
+                $this->notifier->sendToAdmins(NotificationType::AdminDocument, 'admin_document_uploaded', [
+                    'company' => $profile->company_name,
+                    'document' => "trans:enums.supplier_document_type.{$type->value}",
+                ], SupplierProfileResource::getUrl('view', ['record' => $profile]));
             }
 
             return $document;

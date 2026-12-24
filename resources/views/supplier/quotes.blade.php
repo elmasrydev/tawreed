@@ -76,6 +76,17 @@
                                 @if ($quote->isSelected() && ! $hasSubscription)
                                     <span class="text-[11px] leading-snug text-accent-800">{{ __('supplier.selected_locked_hint') }}</span>
                                 @endif
+                                @can('answerSample', $quote)
+                                    <form method="POST" action="{{ route('supplier.quotes.sample', $quote) }}" class="flex flex-wrap items-center gap-1.5">
+                                        @csrf
+                                        @method('PATCH')
+                                        <span class="basis-full text-[11px] font-semibold text-accent-800">{{ __('marketplace.sample_asked') }}</span>
+                                        <button type="submit" name="accept" value="1" class="btn btn-success btn-xs">{{ __('marketplace.sample_accept') }}</button>
+                                        <button type="submit" name="accept" value="0" class="btn btn-secondary btn-xs">{{ __('marketplace.sample_decline') }}</button>
+                                    </form>
+                                @elseif ($quote->sample_status)
+                                    <span class="text-[11px] text-gray-500">{{ __('marketplace.sample') }}: {{ $quote->sample_status->label() }}</span>
+                                @endcan
                             </div>
 
                             <div class="flex xl:justify-end">

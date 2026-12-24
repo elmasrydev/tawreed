@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\CompanyType;
 use App\Enums\DocumentStatus;
 use App\Enums\QuoteStatus;
 use App\Enums\RfqStatus;
 use App\Enums\SupplierDocumentType;
+use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
 use Database\Factories\SupplierProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,7 +24,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 #[Fillable([
-    'user_id', 'company_name', 'commercial_reg_no', 'tax_number', 'facility_address',
+    'user_id', 'company_name', 'company_type', 'governorate_id', 'industrial_zone_id', 'commercial_reg_no', 'tax_number', 'facility_address',
     'activity_description', 'payment_method', 'years_active',
     'verification_status', 'verification_note',
 ])]
@@ -38,7 +40,9 @@ class SupplierProfile extends Model implements HasMedia
     {
         return [
             'verification_status' => VerificationStatus::class,
+            'company_type' => CompanyType::class,
             'verified_at' => 'datetime',
+            'catalog_approved_at' => 'datetime',
             'rating_avg' => 'decimal:2',
         ];
     }
@@ -51,6 +55,24 @@ class SupplierProfile extends Model implements HasMedia
     public function verifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /**
+     * Where the company is based, as opposed to the governorates it serves.
+     */
+    public function governorate(): BelongsTo
+    {
+        return $this->belongsTo(Governorate::class);
+    }
+
+    public function industrialZone(): BelongsTo
+    {
+        return $this->belongsTo(IndustrialZone::class);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
     }
 
     public function governorates(): BelongsToMany
@@ -83,6 +105,23 @@ class SupplierProfile extends Model implements HasMedia
             ->where('quotes.status', QuoteStatus::Selected)
             ->where('rfqs.status', RfqStatus::Awarded)
             ->latest('rfqs.awarded_at');
+    }
+
+    /**
+     * The catalogue is an uploaded file that could carry contact details, so
+     * nobody else sees it until an admin has checked it.
+     */
+    public function hasPublicCatalog(): bool
+    {
+        return $this->catalog_approved_at !== null && $this->hasMedia('catalog');
+    }
+
+    /**
+     * Whether the company has a public page.
+     */
+    public function isListed(): bool
+    {
+        return $this->isVerified() && $this->user !== null && ! $this->user->isSuspended();
     }
 
     public function isVerified(): bool
@@ -122,11 +161,59 @@ class SupplierProfile extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('logo')->singleFile();
+        $this->addMediaCollection('catalog')->singleFile()->useDisk(config('filesystems.documents_disk'));
     }
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('thumb')->width(400)->height(400)->nonQueued();
+        $this->addMediaConversion('thumb')->width(400)->height(400)->performOnCollections('logo')->nonQueued();
+    }
+
+    /**
+     * Companies shown publicly: verified, with an account in good standing.
+     */
+    #[Scope]
+    protected function listed(Builder $query): void
+    {
+        $query->where('verification_status', VerificationStatus::Verified)
+            ->whereHas('user', fn (Builder $user) => $user->where('status', UserStatus::Active));
+    }
+
+    /**
+     * Companies based in the governorate. One that has not said where it is
+     * based counts wherever it delivers.
+     */
+    #[Scope]
+    protected function inGovernorate(Builder $query, Governorate $governorate): void
+    {
+        $query->where(fn (Builder $inner) => $inner
+            ->where('governorate_id', $governorate->id)
+            ->orWhere(fn (Builder $unset) => $unset
+                ->whereNull('governorate_id')
+                ->whereHas('governorates', fn (Builder $covered) => $covered->whereKey($governorate->id))));
+    }
+
+    /**
+     * Suppliers a request should reach: the one it is addressed to, or for a
+     * public request everyone whose categories and coverage fit. The mirror
+     * of Rfq::matchingSupplier().
+     */
+    #[Scope]
+    protected function matchingRfq(Builder $query, Rfq $rfq): void
+    {
+        if ($rfq->target_supplier_id !== null) {
+            $query->where('user_id', $rfq->target_supplier_id);
+
+            return;
+        }
+
+        $categoryIds = array_values(array_filter([$rfq->category_id, $rfq->subcategory_id]));
+
+        $query
+            ->where(fn (Builder $inner) => $inner->doesntHave('categories')
+                ->orWhereHas('categories', fn (Builder $category) => $category->whereKey($categoryIds)))
+            ->where(fn (Builder $inner) => $inner->doesntHave('governorates')
+                ->orWhereHas('governorates', fn (Builder $governorate) => $governorate->whereKey($rfq->governorate_id)));
     }
 
     #[Scope]

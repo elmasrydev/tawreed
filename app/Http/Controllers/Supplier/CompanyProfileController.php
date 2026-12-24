@@ -11,7 +11,7 @@ class CompanyProfileController extends Controller
 {
     public function update(UpdateCompanyProfileRequest $request, UpdateSupplierCompany $updateCompany): RedirectResponse
     {
-        $updateCompany->handle($request->user(), $request->validated());
+        $updateCompany->handle($request->user(), $request->safe()->except('logo'), $request->file('logo'));
 
         return redirect()
             ->route('supplier.account')

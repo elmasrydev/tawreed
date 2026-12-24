@@ -31,7 +31,7 @@
 
         <x-tabs :items="$tabs" :current="$tab" />
 
-        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,820px)_minmax(0,1fr)]">
+        <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,820px)_minmax(0,1fr)]">
             <div class="flex min-w-0 flex-col gap-4">
                 @if ($tab === 'company' && $isEditingCompany)
                     <section class="card p-5 sm:p-6">
@@ -39,9 +39,20 @@
                             <x-lucide name="building" :size="16" class="text-brand-500" />
                             {{ __('supplier.edit_company') }}
                         </h2>
-                        <form method="POST" action="{{ route('supplier.company.update') }}" class="flex flex-col gap-4">
+                        <form method="POST" action="{{ route('supplier.company.update') }}" enctype="multipart/form-data" class="flex flex-col gap-4">
                             @csrf
                             @method('PUT')
+
+                            <div class="flex flex-wrap items-center gap-4">
+                                <x-avatar :name="$profile->company_name" :src="$profile->getFirstMediaUrl('logo') ?: null" :size="64" tone="light" />
+                                <div class="min-w-0">
+                                    <label for="logo" class="label">{{ __('marketplace.logo') }} <span class="font-normal text-gray-400">{{ __('ui.optional') }}</span></label>
+                                    <input id="logo" type="file" name="logo" accept=".jpg,.jpeg,.png,.webp" class="block w-full text-sm text-gray-600">
+                                    @error('logo') <p class="error-text">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+
+                            <x-supplier.location-fields :governorates="$governorates" :zones="$zones" :profile="$profile" />
 
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <x-field name="company_name" :label="__('ui.factory_name')" :value="$profile->company_name" required maxlength="180" />
@@ -94,6 +105,8 @@
                                 [__('ui.email'), $supplier->email, true, false],
                                 [__('ui.commercial_reg'), $profile->commercial_reg_no, true, false],
                                 [__('ui.tax_number'), $profile->tax_number, true, false],
+                                [__('marketplace.company_type'), $profile->company_type->label(), false, false],
+                                [__('marketplace.base_governorate'), collect([$profile->governorate?->name, $profile->industrialZone?->name])->filter()->implode(' · '), false, false],
                                 [__('ui.facility_address'), $profile->facility_address, false, true],
                                 [__('ui.activity_desc'), $profile->activity_description, false, true],
                             ] as [$label, $value, $isLtr, $isWide])
@@ -103,6 +116,48 @@
                                 </div>
                             @endforeach
                         </dl>
+                    </section>
+
+                    @php
+                        $catalog = $profile->getFirstMedia('catalog');
+                    @endphp
+                    <section class="card flex flex-col gap-3 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="card-title">
+                                <x-lucide name="file-text" :size="16" class="text-brand-500" />
+                                {{ __('marketplace.catalog') }}
+                            </h2>
+                            @if ($catalog)
+                                <x-badge :tone="$profile->catalog_approved_at ? 'success' : 'neutral'" size="sm">
+                                    {{ $profile->catalog_approved_at ? __('marketplace.catalog_public') : __('marketplace.catalog_in_review') }}
+                                </x-badge>
+                            @endif
+                        </div>
+                        <p class="text-[13px] leading-relaxed text-gray-500">{{ __('marketplace.catalog_hint') }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($catalog)
+                                <a href="{{ route('supplier.catalog.show') }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+                                    <x-lucide name="eye" :size="14" />
+                                    {{ __('common.view') }}
+                                </a>
+                            @endif
+                            <form method="POST" action="{{ route('supplier.catalog.store') }}" enctype="multipart/form-data">
+                                @csrf
+                                <label class="btn btn-secondary btn-sm cursor-pointer">
+                                    <x-lucide name="upload" :size="14" />
+                                    {{ $catalog ? __('supplier.document_replace') : __('supplier.document_upload') }}
+                                    <input type="file" name="catalog" accept=".pdf" class="sr-only" x-data x-on:change="$el.form.submit()">
+                                </label>
+                            </form>
+                            @if ($catalog)
+                                <form method="POST" action="{{ route('supplier.catalog.destroy') }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-danger-ghost btn-sm">{{ __('marketplace.remove_catalog') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        @error('catalog') <p class="error-text">{{ $message }}</p> @enderror
                     </section>
                 @elseif ($tab === 'coverage' && $isEditingCoverage)
                     @php

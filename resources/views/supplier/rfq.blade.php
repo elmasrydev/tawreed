@@ -15,6 +15,9 @@
                     @if ($item->status)
                         <x-status-badge :status="$item->status" />
                     @endif
+                    @if ($item->isTargeted)
+                        <x-badge tone="accent">{{ __('marketplace.addressed_to_you') }}</x-badge>
+                    @endif
                 </div>
 
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[13px] text-gray-500">

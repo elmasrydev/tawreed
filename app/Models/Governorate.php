@@ -21,6 +21,16 @@ class Governorate extends Model
         return $this->hasMany(Rfq::class);
     }
 
+    public function industrialZones(): HasMany
+    {
+        return $this->hasMany(IndustrialZone::class);
+    }
+
+    public function buyerProfiles(): HasMany
+    {
+        return $this->hasMany(BuyerProfile::class);
+    }
+
     public function supplierProfiles(): BelongsToMany
     {
         return $this->belongsToMany(SupplierProfile::class, 'supplier_governorate');

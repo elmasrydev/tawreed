@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Actions\Subscription\GrantPlan;
 use App\Actions\Subscription\SettlePayment;
 use App\Actions\Subscription\StartSubscriptionCheckout;
 use App\Actions\Subscription\SubscribeToPlan;
@@ -29,7 +30,8 @@ class SubscriptionController extends Controller
         $account = ShellState::supplierAccount($supplier);
 
         return view('supplier.subscription', [
-            'plans' => Plan::query()->active()->orderBy('sort')->get(),
+            'plans' => Plan::query()->active()->get()
+                ->reject(fn (Plan $plan): bool => $plan->isFree() && ! GrantPlan::canClaimFree($supplier, $plan)),
             'subscription' => $account['subscription'],
             'account' => $account,
             'lastSubscription' => $account['subscription'] ? null : $supplier->subscriptions()->with('plan')->latest('ends_at')->first(),
@@ -57,11 +59,18 @@ class SubscriptionController extends Controller
     }
 
     /**
-     * Opens a hosted checkout for the plan and sends the supplier there.
+     * Opens a hosted checkout for the plan and sends the supplier there. A
+     * free plan starts at once.
      */
-    public function store(Request $request, Plan $plan, StartSubscriptionCheckout $startCheckout): RedirectResponse
+    public function store(Request $request, Plan $plan, StartSubscriptionCheckout $startCheckout, GrantPlan $grantPlan): RedirectResponse
     {
         abort_unless($plan->is_active, 404);
+
+        if ($plan->isFree()) {
+            $grantPlan->claimFree($request->user(), $plan);
+
+            return redirect()->route('supplier.subscription')->with('status', __('subscription.activated'));
+        }
 
         try {
             $checkoutUrl = $startCheckout->handle($request->user(), $plan);

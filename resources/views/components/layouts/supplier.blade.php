@@ -10,13 +10,16 @@
         ['key' => 'feed', 'url' => route('supplier.feed'), 'label' => __('common.nav_browse_rfqs'), 'icon' => 'search'],
         ['key' => 'quotes', 'url' => route('supplier.quotes.index'), 'label' => __('common.nav_my_quotes'), 'icon' => 'tag',
          'badge' => $badges['quotes'] ?: null, 'badgeTone' => 'muted'],
+        ['key' => 'products', 'url' => route('supplier.products.index'), 'label' => __('common.nav_products'), 'icon' => 'package'],
+        ['key' => 'tenders', 'url' => route('supplier.tenders.index'), 'label' => __('common.nav_tenders'), 'icon' => 'award'],
         ['key' => 'chats', 'url' => route('supplier.chats.index'), 'label' => __('common.nav_messages'), 'icon' => 'message-square',
          'badge' => $badges['messages'] ?: null],
         ['key' => 'account', 'url' => route('supplier.account'), 'label' => __('common.nav_profile'), 'icon' => 'building'],
         ['key' => 'subscription', 'url' => route('supplier.subscription'), 'label' => __('common.nav_subscription'), 'icon' => 'credit-card'],
     ];
 
-    $tabs = array_values(array_filter($nav, fn (array $item): bool => $item['key'] !== 'account'));
+    // The phone tab bar has room for five items; the rest stay in the drawer.
+    $tabs = array_values(array_filter($nav, fn (array $item): bool => ! in_array($item['key'], ['account', 'products', 'tenders'], true)));
 
     $planTone = match ($account['subscriptionState']) {
         'expiring' => 'warning-solid',

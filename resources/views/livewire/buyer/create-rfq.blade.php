@@ -5,7 +5,9 @@ use App\Enums\RfqStatus;
 use App\Enums\SupplyType;
 use App\Models\Category;
 use App\Models\Governorate;
+use App\Models\Product;
 use App\Models\Rfq;
+use App\Models\SupplierProfile;
 use App\Models\Unit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -36,6 +38,13 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
     /** The draft being resumed, if any. Saving and publishing update this row. */
     #[Locked]
     public ?int $draftId = null;
+
+    /** The product and supplier this request is addressed to, if any. */
+    #[Locked]
+    public ?int $productId = null;
+
+    #[Locked]
+    public ?int $targetSupplierId = null;
 
     // Step 1 — product and specifications.
     public string $title = '';
@@ -75,7 +84,32 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
         if ($rfq?->exists) {
             $this->authorize('editDraft', $rfq);
             $this->fillFromDraft($rfq);
+        } elseif (request()->filled('product')) {
+            $this->fillFromProduct(request()->integer('product'));
         }
+    }
+
+    /**
+     * The company the request goes to, or null for a public request.
+     */
+    #[Computed]
+    public function targetSupplier(): ?SupplierProfile
+    {
+        return $this->targetSupplierId
+            ? SupplierProfile::query()->listed()->where('user_id', $this->targetSupplierId)->first()
+            : null;
+    }
+
+    /**
+     * Opens the request to every suitable supplier instead of one.
+     */
+    public function makePublic(): void
+    {
+        $this->targetSupplierId = null;
+        $this->productId = null;
+        $this->resetErrorBag('target');
+
+        unset($this->targetSupplier);
     }
 
     #[Computed]
@@ -195,6 +229,10 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
             }
         }
 
+        if ($this->targetSupplierId && ! $this->targetSupplier) {
+            throw ValidationException::withMessages(['target' => __('marketplace.target_unavailable')]);
+        }
+
         app(PublishRfq::class)->handle($this->persist());
 
         session()->flash('status', __('rfq.published'));
@@ -209,6 +247,8 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
     private function persist(): Rfq
     {
         $attributes = [
+            'target_supplier_id' => $this->targetSupplierId,
+            'product_id' => $this->productId,
             'category_id' => $this->category_id,
             'subcategory_id' => $this->subcategory_id,
             'unit_id' => $this->unit_id,
@@ -249,6 +289,8 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
     private function fillFromDraft(Rfq $rfq): void
     {
         $this->draftId = $rfq->id;
+        $this->targetSupplierId = $rfq->target_supplier_id;
+        $this->productId = $rfq->product_id;
         $this->title = $rfq->title;
         $this->product_name = (string) $rfq->product_name;
         $this->category_id = $rfq->category_id;
@@ -262,6 +304,37 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
         $this->recurrence_note = (string) $rfq->recurrence_note;
         $this->quote_deadline = (string) $rfq->quote_deadline?->toDateString();
         $this->notes = (string) $rfq->notes;
+    }
+
+    /**
+     * Starts the request from a product page. A buyer cannot address their
+     * own supplier account.
+     */
+    private function fillFromProduct(int $productId): void
+    {
+        $product = Product::query()->published()->with('supplierProfile.user')->find($productId);
+
+        if ($product === null) {
+            session()->flash('status', __('marketplace.product_unavailable'));
+
+            return;
+        }
+
+        if ($product->supplierProfile->user->sharesContactWith(auth()->user())) {
+            session()->flash('status', __('marketplace.own_product'));
+            $this->redirectRoute('products.show', $product);
+
+            return;
+        }
+
+        $this->productId = $product->id;
+        $this->targetSupplierId = $product->supplierProfile->user_id;
+        $this->title = $product->name;
+        $this->product_name = $product->name;
+        $this->category_id = $product->category_id;
+        $this->specs = $product->description;
+        $this->unit_id = $product->unit_id;
+        $this->quantity = str_replace(',', '', (string) Product::formatQuantity($product->min_order_quantity));
     }
 
     private function nullIfBlank(string $value): ?string
@@ -397,6 +470,19 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
             {{ __('buyer.save_draft') }}
         </button>
     </div>
+
+    @if ($targetSupplierId)
+        <div class="card flex flex-wrap items-center gap-3 border-accent-200 bg-accent-50 px-4 py-3" data-testid="rfq-target">
+            <x-lucide name="send" :size="18" class="text-accent-800" />
+            <p class="min-w-0 flex-1 text-sm text-gray-700">
+                {{ $this->targetSupplier
+                    ? __('marketplace.rfq_goes_to', ['company' => $this->targetSupplier->company_name])
+                    : __('marketplace.target_unavailable') }}
+            </p>
+            <button type="button" wire:click="makePublic" class="btn btn-secondary btn-sm">{{ __('marketplace.make_public') }}</button>
+            @error('target') <p class="error-text basis-full">{{ $message }}</p> @enderror
+        </div>
+    @endif
 
     <x-stepper :steps="$stepLabels" :current="$step" />
 

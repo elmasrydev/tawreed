@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\AdminPermission;
 use App\Filament\Resources\SupplierProfiles\Actions\VerificationActions;
 use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\SupplierProfile;
@@ -17,6 +18,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class VerificationQueue extends TableWidget
 {
+    public static function canView(): bool
+    {
+        return (bool) auth()->user()?->hasAdminPermission(AdminPermission::Suppliers);
+    }
+
     protected static ?int $sort = 3;
 
     protected int|string|array $columnSpan = 'full';

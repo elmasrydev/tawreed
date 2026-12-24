@@ -76,7 +76,7 @@ class Category extends Model
     #[Scope]
     protected function busiestFirst(Builder $query): void
     {
-        $query->withCount(['rfqs as open_rfqs_count' => fn (Builder $rfqs) => $rfqs->browsable()])
+        $query->withCount(['rfqs as open_rfqs_count' => fn (Builder $rfqs) => $rfqs->publiclyListed()])
             ->reorder()
             ->orderByDesc('open_rfqs_count')
             ->orderBy('sort');

@@ -80,6 +80,14 @@
     --shadow-plan: 0 16px 40px rgb(242 140 40 / 0.18);
 
     --animate-shimmer: shimmer 1.4s infinite;
+    --animate-marquee: marquee var(--marquee-duration, 40s) linear infinite;
+
+    /* The strip holds its items twice, so half its width is one full loop. */
+    @keyframes marquee {
+        to {
+            transform: translateX(-50%);
+        }
+    }
 
     @keyframes shimmer {
         0% {

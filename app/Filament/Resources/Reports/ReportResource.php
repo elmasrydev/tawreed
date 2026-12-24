@@ -2,8 +2,11 @@
 
 namespace App\Filament\Resources\Reports;
 
+use App\Actions\Admin\RemoveContent;
+use App\Enums\AdminPermission;
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Reports\Pages\ListReports;
 use App\Models\Message;
 use App\Models\Quote;
@@ -22,6 +25,8 @@ use Illuminate\Support\Facades\DB;
 
 class ReportResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Report::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFlag;
@@ -122,11 +127,9 @@ class ReportResource extends Resource
             if ($status === ReportStatus::Removed) {
                 $target = $record->reportable;
 
-                match (true) {
-                    $target instanceof Message => $target->update(['is_removed' => true]),
-                    $target instanceof Quote, $target instanceof Rfq => $target->delete(),
-                    default => null,
-                };
+                if ($target instanceof Rfq || $target instanceof Quote || $target instanceof Message) {
+                    app(RemoveContent::class)->handle($target);
+                }
             }
 
             $record->forceFill([
@@ -161,5 +164,10 @@ class ReportResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListReports::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Moderation;
     }
 }

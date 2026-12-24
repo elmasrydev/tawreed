@@ -2,15 +2,20 @@
 
 namespace App\Actions\Admin;
 
+use App\Enums\NotificationType;
 use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
+use App\Models\Rfq;
 use App\Models\SupplierProfile;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DecideSupplierVerification
 {
+    public function __construct(private Notifier $notifier) {}
+
     /**
      * Records the verification team's decision. Approving grants the badge that
      * buyers see on every quote, so the deciding admin is recorded with it.
@@ -33,6 +38,8 @@ class DecideSupplierVerification
         }
 
         return DB::transaction(function () use ($profile, $status, $admin, $note): SupplierProfile {
+            $wasPending = $profile->verification_status === VerificationStatus::Pending;
+
             $profile->forceFill([
                 'verification_status' => $status,
                 'verification_note' => $note,
@@ -44,7 +51,45 @@ class DecideSupplierVerification
                 'status' => $status === VerificationStatus::Suspended ? UserStatus::Suspended : UserStatus::Active,
             ])->save();
 
+            // A suspended supplier cannot sign in to read it.
+            if ($status !== VerificationStatus::Suspended) {
+                $this->notifier->send(
+                    $profile->user,
+                    NotificationType::AccountReviewed,
+                    "account_{$status->value}",
+                    [],
+                    route('supplier.account', ['tab' => 'documents']),
+                );
+            }
+
+            if ($wasPending && $status === VerificationStatus::Verified) {
+                $this->tellWaitingBuyers($profile);
+            }
+
             return $profile;
         });
+    }
+
+    /**
+     * Buyers with an open public request in the new supplier's line of work
+     * hear, once each, that someone suitable has joined.
+     */
+    private function tellWaitingBuyers(SupplierProfile $profile): void
+    {
+        Rfq::query()
+            ->publiclyListed()
+            ->matchingSupplier($profile)
+            ->notPostedByLinkedAccountOf($profile->user)
+            ->with('buyer')
+            ->latest('published_at')
+            ->get()
+            ->unique('buyer_id')
+            ->each(fn (Rfq $rfq) => $this->notifier->send(
+                $rfq->buyer,
+                NotificationType::SupplierMatched,
+                'supplier_matched',
+                ['supplier' => $profile->company_name, 'title' => $rfq->title],
+                route('companies.show', $profile),
+            ));
     }
 }

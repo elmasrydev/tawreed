@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\Users;
 
 use App\Actions\Admin\DecideSupplierVerification;
+use App\Enums\AdminPermission;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\SupplierProfiles\Schemas\SupplierProfileFields;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
@@ -19,8 +21,10 @@ use App\Rules\UniqueContactForRole;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -30,10 +34,13 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Password;
 
 class UserResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = User::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
@@ -98,7 +105,10 @@ class UserResource extends Resource
                     ->helperText(fn (string $operation): ?string => $operation === 'edit' ? __('admin.password_keep_hint') : null),
                 Select::make('role')
                     ->label(__('admin.role'))
-                    ->options(fn (): array => self::enumOptions(UserRole::cases()))
+                    ->options(fn (): array => self::enumOptions(array_filter(
+                        UserRole::cases(),
+                        fn (UserRole $case): bool => $case !== UserRole::Admin || auth()->user()->isSuperAdmin(),
+                    )))
                     ->default(fn (): string => UserRole::tryFrom((string) request()->query('role'))?->value ?? UserRole::Buyer->value)
                     ->required()
                     ->live()
@@ -112,6 +122,22 @@ class UserResource extends Resource
                     ->dehydrated(fn (?User $record): bool => ! ($record?->is(auth()->user()) ?? false)),
             ]),
 
+            // Nobody edits their own access, so a super admin always remains.
+            Section::make(__('admin.admin_access'))
+                ->visible(fn (Get $get, ?User $record): bool => self::roleOf($get, $record) === UserRole::Admin
+                    && ! ($record?->is(auth()->user()) ?? false))
+                ->schema([
+                    Toggle::make('is_super_admin')
+                        ->label(__('admin.super_admin'))
+                        ->helperText(__('admin.super_admin_hint'))
+                        ->live(),
+                    CheckboxList::make('admin_permissions')
+                        ->label(__('admin.permissions'))
+                        ->options(fn (): array => self::enumOptions(AdminPermission::cases()))
+                        ->columns(2)
+                        ->bulkToggleable()
+                        ->hidden(fn (Get $get): bool => (bool) $get('is_super_admin')),
+                ]),
             Section::make(__('admin.buyer_company'))
                 ->statePath('buyer')
                 ->columns(2)
@@ -156,7 +182,7 @@ class UserResource extends Resource
     }
 
     /**
-     * @param  array<int, UserRole|UserStatus|VerificationStatus>  $cases
+     * @param  array<int, UserRole|UserStatus|VerificationStatus|AdminPermission>  $cases
      * @return array<string, string>
      */
     private static function enumOptions(array $cases): array
@@ -170,6 +196,15 @@ class UserResource extends Resource
     private static function roleOf(Get $get, ?User $record): ?UserRole
     {
         return $record?->role ?? UserRole::tryFrom((string) $get('role'));
+    }
+
+    /**
+     * Admin accounts are managed by super admins only.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->unless(auth()->user()?->isSuperAdmin(), fn (Builder $query) => $query->where('role', '!=', UserRole::Admin));
     }
 
     public static function table(Table $table): Table
@@ -229,6 +264,21 @@ class UserResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                Action::make('resetTwoFactor')
+                    ->label(__('admin.reset_two_factor'))
+                    ->icon(Heroicon::OutlinedKey)
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('admin.reset_two_factor_confirm'))
+                    ->visible(fn (User $record): bool => $record->isAdmin()
+                        && auth()->user()->isSuperAdmin()
+                        && $record->getAppAuthenticationSecret() !== null)
+                    ->action(function (User $record): void {
+                        $record->saveAppAuthenticationSecret(null);
+                        $record->saveAppAuthenticationRecoveryCodes(null);
+
+                        Notification::make()->success()->title(__('admin.saved'))->send();
+                    }),
                 Action::make('toggleSuspension')
                     ->label(fn (User $record): string => $record->isSuspended() ? __('admin.unsuspend') : __('admin.suspend'))
                     ->icon(fn (User $record): BackedEnum => $record->isSuspended()
@@ -269,5 +319,10 @@ class UserResource extends Resource
             'create' => CreateUser::route('/create'),
             'edit' => EditUser::route('/{record}/edit'),
         ];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Users;
     }
 }

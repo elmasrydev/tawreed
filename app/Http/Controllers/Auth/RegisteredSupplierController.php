@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SupplierRegistrationRequest;
 use App\Models\Category;
 use App\Models\Governorate;
+use App\Models\IndustrialZone;
 use App\Services\OtpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ class RegisteredSupplierController extends Controller
         return view('auth.register-supplier', [
             'governorates' => Governorate::query()->orderBy('sort')->get(),
             'categories' => Category::query()->main()->get(),
+            'zones' => IndustrialZone::query()->active()->get(),
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\SampleStatus;
 use App\Models\Quote;
 use App\Models\User;
 
@@ -26,6 +27,19 @@ class QuotePolicy
         return $user->id === $quote->rfq->buyer_id
             && $quote->isActionable()
             && $quote->rfq->isOpen();
+    }
+
+    /**
+     * One sample request per quote, while the buyer is still deciding.
+     */
+    public function requestSample(User $user, Quote $quote): bool
+    {
+        return $quote->sample_status === null && $this->decide($user, $quote);
+    }
+
+    public function answerSample(User $user, Quote $quote): bool
+    {
+        return $user->id === $quote->supplier_id && $quote->sample_status === SampleStatus::Requested;
     }
 
     public function withdraw(User $user, Quote $quote): bool

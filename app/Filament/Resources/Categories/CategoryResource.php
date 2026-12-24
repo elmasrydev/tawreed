@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Categories;
 
+use App\Enums\AdminPermission;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Categories\Pages\ListCategories;
 use App\Models\Category;
 use BackedEnum;
@@ -23,6 +25,8 @@ use Illuminate\Support\Str;
 
 class CategoryResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Category::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFolder;
@@ -110,5 +114,10 @@ class CategoryResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListCategories::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Catalogue;
     }
 }

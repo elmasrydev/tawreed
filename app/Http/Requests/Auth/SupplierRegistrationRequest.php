@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Auth;
 
 use App\Enums\UserRole;
+use App\Http\Requests\Supplier\UpdateCompanyProfileRequest;
 use App\Rules\DiffersFromLinkedAccountPasswords;
 use App\Rules\EgyptianMobile;
+use App\Rules\NoContactDetails;
 use App\Rules\UniqueContactForRole;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,7 +39,8 @@ class SupplierRegistrationRequest extends FormRequest
             'commercial_reg_no' => ['required', 'string', 'max:60'],
             'tax_number' => ['required', 'string', 'max:60'],
             'facility_address' => ['nullable', 'string', 'max:255'],
-            'activity_description' => ['nullable', 'string', 'max:1000'],
+            'activity_description' => ['nullable', 'string', 'max:1000', new NoContactDetails],
+            ...UpdateCompanyProfileRequest::locationRules($this->input('governorate_id')),
             'payment_method' => ['nullable', 'string', 'max:120'],
             'governorate_ids' => ['required', 'array', 'min:1'],
             'governorate_ids.*' => ['exists:governorates,id'],

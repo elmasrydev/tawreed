@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\AdminPermission;
 use App\Models\Invoice;
 use Filament\Widgets\ChartWidget;
 
@@ -11,6 +12,11 @@ use Filament\Widgets\ChartWidget;
  */
 class SubscriptionRevenueChart extends ChartWidget
 {
+    public static function canView(): bool
+    {
+        return (bool) auth()->user()?->hasAdminPermission(AdminPermission::Billing);
+    }
+
     protected static ?int $sort = 2;
 
     protected int|string|array $columnSpan = 'full';

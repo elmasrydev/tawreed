@@ -2,10 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Banner;
 use App\Models\Category;
+use App\Models\Governorate;
+use App\Models\Initiative;
+use App\Models\Partnership;
 use App\Models\Plan;
+use App\Models\Product;
 use App\Models\Rfq;
+use App\Models\Tender;
 use App\Models\Testimonial;
+use App\Services\MarketplaceStats;
 use App\ViewModels\AnonymousRfq;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,11 +36,20 @@ class SplashController extends Controller
     public const RECENT_RFQS = 12;
 
     /**
+     * Discounted products in the "latest offers" strip.
+     */
+    public const OFFERS = 12;
+
+    public const TENDERS = 4;
+
+    public const INITIATIVES = 3;
+
+    /**
      * The public landing page, or straight to your own area when already
      * signed in. Every number and list on it comes from the database; a
      * section with no data behind it is hidden.
      */
-    public function __invoke(Request $request): View|RedirectResponse
+    public function __invoke(Request $request, MarketplaceStats $stats): View|RedirectResponse
     {
         if ($user = $request->user()) {
             return redirect()->route($user->role->homeRoute());
@@ -42,7 +58,7 @@ class SplashController extends Controller
         $plans = Plan::query()->active()->get();
 
         $recentRfqs = Rfq::query()
-            ->browsable()
+            ->publiclyListed()
             ->with(AnonymousRfq::RELATIONS)
             ->latest('published_at')
             ->latest('id')
@@ -54,6 +70,29 @@ class SplashController extends Controller
         $categories = Category::query()->main()->busiestFirst()->get();
 
         return view('splash', [
+            'banners' => Banner::query()->live()->get(),
+            'stats' => $stats->totals(),
+            'partnerships' => Partnership::query()
+                ->current()
+                ->with(['user.supplierProfile.media', 'user.buyerProfile'])
+                ->get(),
+            'offers' => Product::query()
+                ->published()
+                ->discounted()
+                ->with(['supplierProfile', 'category', 'unit', 'media'])
+                ->orderBy('discount_ends_at')
+                ->latest('id')
+                ->limit(self::OFFERS)
+                ->get(),
+            'governorates' => Governorate::query()->orderBy('sort')->get(),
+            'governorateStats' => $stats->byGovernorate(),
+            'tenders' => Tender::query()
+                ->open()
+                ->with(['category', 'governorate'])
+                ->orderBy('deadline_at')
+                ->limit(self::TENDERS)
+                ->get(),
+            'initiatives' => Initiative::query()->published()->limit(self::INITIATIVES)->get(),
             'plans' => $plans,
             'featuredRfq' => $latestRfq ? AnonymousRfq::make($latestRfq) : null,
             'featuredRfqDeadline' => $latestRfq?->quote_deadline,

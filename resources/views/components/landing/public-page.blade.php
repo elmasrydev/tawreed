@@ -1,20 +1,10 @@
 @props(['title', 'categories' => collect()])
 
 {{--
-    Frame for public pages beyond the landing page: the same nav, with its
-    section links pointing back to the landing page, and a slim footer.
+    Frame for public pages beyond the landing page: the same nav and a slim footer.
 --}}
-@php
-    $links = [
-        route('splash').'#how' => __('landing.nav_how'),
-        route('splash').'#buyers' => __('landing.nav_buyers'),
-        route('splash').'#suppliers' => __('landing.nav_suppliers'),
-        route('splash').'#faq' => __('landing.nav_faq'),
-    ];
-@endphp
-
 <x-layouts.marketing :title="$title">
-    <x-landing.nav :links="$links" :categories="$categories" />
+    <x-landing.nav :categories="$categories" />
 
     <main class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-8 pb-16 sm:px-8 lg:px-16 lg:pt-10 lg:pb-24">
         {{ $slot }}

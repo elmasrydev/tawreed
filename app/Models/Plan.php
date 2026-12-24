@@ -38,6 +38,11 @@ class Plan extends Model
         return $this->hasMany(Subscription::class);
     }
 
+    public function isFree(): bool
+    {
+        return (float) $this->price_egp === 0.0;
+    }
+
     protected function description(): Attribute
     {
         return Attribute::get(fn (): ?string => app()->isLocale('ar') ? $this->description_ar : $this->description_en);

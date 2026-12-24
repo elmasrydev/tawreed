@@ -27,7 +27,7 @@ class RfqPolicy
             return true;
         }
 
-        return $user->isSupplier() && $rfq->isOpen();
+        return $user->isSupplier() && $rfq->isOpen() && $rfq->isVisibleToSupplier($user);
     }
 
     public function create(User $user): bool

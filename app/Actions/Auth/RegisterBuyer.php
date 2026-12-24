@@ -2,16 +2,19 @@
 
 namespace App\Actions\Auth;
 
+use App\Enums\NotificationType;
 use App\Enums\UserRole;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\BuyerProfile;
 use App\Models\User;
+use App\Services\Notifier;
 use App\Services\OtpService;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\DB;
 
 class RegisterBuyer
 {
-    public function __construct(private OtpService $otp) {}
+    public function __construct(private OtpService $otp, private Notifier $notifier) {}
 
     /**
      * @param  array{name: string, job_title: ?string, phone: string, email: string, password: string, company_name: string, company_address: ?string, business_type_id: int, governorate_id: int, commercial_reg_no: ?string, tax_card_no: ?string, locale?: string}  $data
@@ -41,6 +44,10 @@ class RegisterBuyer
 
             return $user;
         });
+
+        $this->notifier->sendToAdmins(NotificationType::AdminRegistration, 'admin_buyer_registered', [
+            'company' => $data['company_name'],
+        ], UserResource::getUrl());
 
         $this->otp->startVerification($user);
 

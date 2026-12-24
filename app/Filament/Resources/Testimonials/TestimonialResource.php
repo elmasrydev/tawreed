@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Testimonials;
 
+use App\Enums\AdminPermission;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Testimonials\Pages\ListTestimonials;
 use App\Models\Testimonial;
 use BackedEnum;
@@ -25,6 +27,8 @@ use Filament\Tables\Table;
  */
 class TestimonialResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Testimonial::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleBottomCenterText;
@@ -111,5 +115,10 @@ class TestimonialResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListTestimonials::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Content;
     }
 }

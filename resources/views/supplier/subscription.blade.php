@@ -25,7 +25,7 @@
                         </div>
                         <p class="text-2xl font-bold sm:text-[26px]">
                             {{ $subscription->plan->name }}
-                            <span class="text-base font-medium opacity-80">· {{ number_format((float) $subscription->amount_egp) }} {{ __('common.egp') }}</span>
+                            <span class="text-base font-medium opacity-80">· {{ (float) $subscription->amount_egp === 0.0 ? __('common.free') : number_format((float) $subscription->amount_egp).' '.__('common.egp') }}</span>
                         </p>
                         <p class="text-[13px] opacity-80 tabular">
                             {{ $subscription->starts_at->translatedFormat('j M Y') }} → {{ $subscription->ends_at->translatedFormat('j M Y') }}
@@ -49,8 +49,11 @@
                             </form>
                         </div>
 
-                        <a href="{{ route('supplier.subscription.checkout', $subscription->plan) }}" wire:navigate class="btn btn-accent mt-1 h-10 w-full">{{ __('subscription.renew_now') }}</a>
-                        <p class="text-xs opacity-70">{{ __('subscription.renew_extends_note') }}</p>
+                        {{-- A free plan is claimed once, so there is nothing to renew. --}}
+                        @unless ($subscription->plan->isFree())
+                            <a href="{{ route('supplier.subscription.checkout', $subscription->plan) }}" wire:navigate class="btn btn-accent mt-1 h-10 w-full">{{ __('subscription.renew_now') }}</a>
+                            <p class="text-xs opacity-70">{{ __('subscription.renew_extends_note') }}</p>
+                        @endunless
                     </div>
                 @else
                     <div class="card flex flex-col gap-2 border-danger-200 bg-danger-25 p-5">
@@ -88,10 +91,16 @@
                                 @endif
                                 <p class="text-[13px] text-gray-500">{{ $plan->name }}</p>
                                 <p class="text-xl font-bold text-brand-700 tabular">
-                                    {{ number_format((float) $plan->price_egp) }} <span class="text-xs font-semibold text-gray-500">{{ __('common.egp') }}</span>
+                                    @if ($plan->isFree())
+                                        {{ __('common.free') }}
+                                    @else
+                                        {{ number_format((float) $plan->price_egp) }} <span class="text-xs font-semibold text-gray-500">{{ __('common.egp') }}</span>
+                                    @endif
                                 </p>
                                 <p class="text-[11px] text-gray-400 tabular">
-                                    {{ __('subscription.per_day', ['amount' => number_format((float) $plan->price_egp / max(1, $plan->days), 1)]) }}
+                                    {{ $plan->isFree()
+                                        ? __('subscription.per_period', ['days' => $plan->days])
+                                        : __('subscription.per_day', ['amount' => number_format((float) $plan->price_egp / max(1, $plan->days), 1)]) }}
                                 </p>
                                 @if ($plan->description)
                                     <p class="text-xs leading-relaxed text-gray-600">{{ $plan->description }}</p>

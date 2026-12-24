@@ -2,11 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\MarketplaceStats;
 use App\Filament\Widgets\SubscriptionRevenueChart;
 use App\Filament\Widgets\VerificationQueue;
 use App\Http\Middleware\SetLocale;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -79,6 +81,9 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile(EditProfile::class, isSimple: false)
+            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()])
+            ->databaseNotifications()
             ->brandName('TawreedHub')
             ->brandLogo(fn (): View => view('filament.admin.brand-logo'))
             ->brandLogoHeight('2.125rem')
@@ -92,9 +97,11 @@ class AdminPanelProvider extends PanelProvider
             ->collapsibleNavigationGroups(false)
             ->navigationGroups([
                 NavigationGroup::make(fn (): string => __('admin.group_marketplace')),
+                NavigationGroup::make(fn (): string => __('admin.group_tenders')),
                 NavigationGroup::make(fn (): string => __('admin.group_billing')),
                 NavigationGroup::make(fn (): string => __('admin.group_catalogue')),
                 NavigationGroup::make(fn (): string => __('admin.group_moderation')),
+                NavigationGroup::make(fn (): string => __('testimonials.navigation_group')),
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): Htmlable => app(Vite::class)->fonts())
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): View => view('filament.admin.language-toggle'))

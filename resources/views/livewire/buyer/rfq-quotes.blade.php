@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Quote\RejectQuote;
+use App\Actions\Quote\RequestSample;
 use App\Actions\Quote\SelectQuote;
 use App\Actions\Quote\ShortlistQuote;
 use App\Models\Quote;
@@ -121,6 +122,17 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
         $shortlistQuote->handle($quote);
 
         $this->forgetQuotes();
+    }
+
+    public function requestSample(int $quoteId, RequestSample $requestSample): void
+    {
+        $quote = $this->findQuote($quoteId);
+        Gate::authorize('requestSample', $quote);
+
+        $requestSample->handle($quote);
+
+        $this->forgetQuotes();
+        $this->dispatch('toast', message: __('marketplace.sample_requested_toast'));
     }
 
     public function startSelect(int $quoteId): void
@@ -292,7 +304,12 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
                             @endif
                         </div>
                         <span class="line-clamp-2 min-w-0 text-xs text-gray-700" title="{{ $quote->payment_terms }}">{{ $quote->payment_terms ?: '—' }}</span>
-                        <span class="line-clamp-2 min-w-0 text-xs text-gray-700" title="{{ $quote->sample_availability }}">{{ $quote->sample_availability ?: '—' }}</span>
+                        <span class="line-clamp-2 min-w-0 text-xs text-gray-700" title="{{ $quote->sample_availability }}">
+                            {{ $quote->sample_availability ?: '—' }}
+                            @if ($quote->sample_status)
+                                <b class="block font-semibold text-accent-800">{{ $quote->sample_status->label() }}</b>
+                            @endif
+                        </span>
                         <div class="flex flex-wrap items-center justify-end gap-1">
                             @can('decide', $quote)
                                 <button type="button" wire:click="startSelect({{ $quote->id }})" class="btn btn-primary btn-sm whitespace-nowrap">
@@ -310,6 +327,13 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
                                         ])>
                                     <x-lucide name="star" :size="14" />
                                 </button>
+                                @can('requestSample', $quote)
+                                    <button type="button" wire:click="requestSample({{ $quote->id }})" wire:loading.attr="disabled"
+                                            title="{{ __('marketplace.request_sample') }}" aria-label="{{ __('marketplace.request_sample') }}"
+                                            class="btn btn-icon btn-sm border border-gray-300 bg-white text-brand-700 hover:bg-gray-50">
+                                        <x-lucide name="flask" :size="14" />
+                                    </button>
+                                @endcan
                                 <button type="button" wire:click="startReject({{ $quote->id }})"
                                         title="{{ __('rfq.reject') }}" aria-label="{{ __('rfq.reject') }}"
                                         class="btn btn-icon btn-sm border border-gray-300 bg-white text-danger-600 hover:bg-danger-50">
@@ -458,6 +482,13 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
                         <p class="text-xs text-danger-700">{{ __('buyer.rejected_reason', ['reason' => $quote->rejectionReason->name]) }}</p>
                     @endif
 
+                    @if ($quote->sample_status)
+                        <p class="flex items-center gap-1.5 text-xs font-semibold text-accent-800">
+                            <x-lucide name="flask" :size="13" />
+                            {{ __('marketplace.sample') }}: {{ $quote->sample_status->label() }}
+                        </p>
+                    @endif
+
                     @can('decide', $quote)
                         <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-gray-200 pt-3">
                             <button type="button" wire:click="startSelect({{ $quote->id }})" class="btn btn-primary btn-sm">
@@ -473,6 +504,12 @@ new #[Layout('layouts::buyer', ['current' => 'requests'])] class extends Compone
                                 <x-lucide name="star" :size="14" />
                                 {{ $quote->isShortlisted() ? __('rfq.shortlisted') : __('rfq.shortlist') }}
                             </button>
+                            @can('requestSample', $quote)
+                                <button type="button" wire:click="requestSample({{ $quote->id }})" wire:loading.attr="disabled" class="btn btn-secondary btn-sm">
+                                    <x-lucide name="flask" :size="14" />
+                                    {{ __('marketplace.request_sample') }}
+                                </button>
+                            @endcan
                             <button type="button" wire:click="startReject({{ $quote->id }})" class="btn btn-danger-ghost btn-sm ms-auto">
                                 {{ __('rfq.reject') }}
                             </button>

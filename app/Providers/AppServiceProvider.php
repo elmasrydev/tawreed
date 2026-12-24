@@ -4,13 +4,44 @@ namespace App\Providers;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SmsSender;
+use App\Models\Banner;
+use App\Models\Category;
+use App\Models\IndustrialZone;
+use App\Models\Initiative;
+use App\Models\Partnership;
+use App\Models\Plan;
+use App\Models\Product;
+use App\Models\Quote;
+use App\Models\Report;
+use App\Models\Rfq;
+use App\Models\Subscription;
+use App\Models\SupplierDocument;
+use App\Models\SupplierProfile;
+use App\Models\Tender;
+use App\Models\TenderApplication;
+use App\Models\Testimonial;
+use App\Models\User;
+use App\Observers\AdminActivityObserver;
 use App\Services\Payment\FakePaymentGateway;
 use App\Services\Payment\PaymobGateway;
 use App\Services\Sms\LogSmsSender;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /**
+     * Models whose changes by admins are kept in the activity log.
+     *
+     * @var list<class-string<Model>>
+     */
+    private const AUDITED_MODELS = [
+        Banner::class, Category::class, IndustrialZone::class, Initiative::class, Partnership::class,
+        Plan::class, Product::class, Quote::class, Report::class, Rfq::class, Subscription::class,
+        SupplierDocument::class, SupplierProfile::class, Tender::class, TenderApplication::class,
+        Testimonial::class, User::class,
+    ];
+
     /**
      * Register any application services.
      */
@@ -40,6 +71,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        foreach (self::AUDITED_MODELS as $model) {
+            $model::observe(AdminActivityObserver::class);
+        }
     }
 }

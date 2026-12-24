@@ -2,8 +2,11 @@
 
 namespace App\Filament\Resources\SupplierProfiles;
 
+use App\Enums\AdminPermission;
+use App\Enums\CompanyType;
 use App\Enums\SupplierDocumentType;
 use App\Enums\VerificationStatus;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\SupplierProfiles\Actions\VerificationActions;
 use App\Filament\Resources\SupplierProfiles\Pages\EditSupplierProfile;
 use App\Filament\Resources\SupplierProfiles\Pages\ListSupplierProfiles;
@@ -31,6 +34,8 @@ use function Filament\Support\original_request;
 
 class SupplierProfileResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = SupplierProfile::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
@@ -127,6 +132,17 @@ class SupplierProfileResource extends Resource
                     ->placeholder('—')
                     ->columnSpanFull(),
                 TextEntry::make('company_name')->label(__('ui.company_name')),
+                TextEntry::make('company_type')
+                    ->label(__('marketplace.company_type'))
+                    ->formatStateUsing(fn (CompanyType $state): string => $state->label()),
+                TextEntry::make('governorate.name_ar')
+                    ->label(__('marketplace.base_governorate'))
+                    ->state(fn (SupplierProfile $record): ?string => $record->governorate?->name)
+                    ->placeholder('—'),
+                TextEntry::make('industrialZone.name_ar')
+                    ->label(__('marketplace.industrial_zone'))
+                    ->state(fn (SupplierProfile $record): ?string => $record->industrialZone?->name)
+                    ->placeholder('—'),
                 TextEntry::make('user.name')->label(__('ui.responsible_person')),
                 TextEntry::make('user.phone')->label(__('ui.phone')),
                 TextEntry::make('user.email')->label(__('ui.email')),
@@ -171,6 +187,11 @@ class SupplierProfileResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
+                TextColumn::make('company_type')
+                    ->label(__('marketplace.company_type'))
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (CompanyType $state): string => $state->label()),
                 TextColumn::make('user.phone')->label(__('ui.phone'))->searchable(),
                 TextColumn::make('commercial_reg_no')->label(__('ui.commercial_reg'))->searchable(),
                 TextColumn::make('governorates.name_ar')->label(__('ui.coverage_areas'))->badge()->limitList(2),
@@ -182,6 +203,10 @@ class SupplierProfileResource extends Resource
                 TextColumn::make('created_at')->label(__('admin.applied_at'))->since()->sortable(),
             ])
             ->filters([
+                SelectFilter::make('company_type')
+                    ->label(__('marketplace.company_type'))
+                    ->options(fn (): array => collect(CompanyType::cases())
+                        ->mapWithKeys(fn (CompanyType $case): array => [$case->value => $case->label()])->all()),
                 SelectFilter::make('verification_status')
                     ->label(__('ui.account_status'))
                     ->options(fn (): array => collect(VerificationStatus::cases())
@@ -216,5 +241,10 @@ class SupplierProfileResource extends Resource
             'view' => ViewSupplierProfile::route('/{record}'),
             'edit' => EditSupplierProfile::route('/{record}/edit'),
         ];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Suppliers;
     }
 }

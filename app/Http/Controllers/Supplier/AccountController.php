@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Supplier;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Governorate;
+use App\Models\IndustrialZone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -20,16 +21,18 @@ class AccountController extends Controller
     {
         $supplier = $request->user();
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'company';
-        $profile = $supplier->supplierProfile->load(['governorates', 'categories.parent', 'documents.media', 'portfolioItems.media']);
+        $profile = $supplier->supplierProfile->load(['governorates', 'governorate', 'industrialZone', 'media', 'categories.parent', 'documents.media', 'portfolioItems.media']);
+        $isEditingCompany = $tab === 'company' && $request->boolean('edit');
         $isEditingCoverage = $tab === 'coverage' && $request->boolean('edit');
 
         return view('supplier.account', [
             'supplier' => $supplier,
             'profile' => $profile,
             'tab' => $tab,
-            'isEditingCompany' => $tab === 'company' && $request->boolean('edit'),
+            'isEditingCompany' => $isEditingCompany,
             'isEditingCoverage' => $isEditingCoverage,
-            'governorates' => $isEditingCoverage ? Governorate::query()->orderBy('sort')->get() : collect(),
+            'zones' => $isEditingCompany ? IndustrialZone::query()->active()->get() : collect(),
+            'governorates' => $isEditingCoverage || $isEditingCompany ? Governorate::query()->orderBy('sort')->get() : collect(),
             'categories' => $isEditingCoverage ? $this->selectableCategories($profile->categories) : collect(),
         ]);
     }

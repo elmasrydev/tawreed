@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\AdminPermission;
+use App\Enums\NotificationType;
 use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use SensitiveParameter;
 
 #[Fillable(['name', 'email', 'phone', 'password', 'role', 'locale', 'status'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+#[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
@@ -39,6 +44,11 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'role' => UserRole::class,
             'status' => UserStatus::class,
+            'is_super_admin' => 'boolean',
+            'admin_permissions' => 'array',
+            'muted_email_notifications' => 'array',
+            'app_authentication_secret' => 'encrypted',
+            'app_authentication_recovery_codes' => 'encrypted:array',
         ];
     }
 
@@ -90,6 +100,16 @@ class User extends Authenticatable implements FilamentUser
     public function supplierConversations(): HasMany
     {
         return $this->hasMany(Conversation::class, 'supplier_id');
+    }
+
+    public function partnership(): HasOne
+    {
+        return $this->hasOne(Partnership::class);
+    }
+
+    public function tenderApplications(): HasMany
+    {
+        return $this->hasMany(TenderApplication::class, 'supplier_id');
     }
 
     public function receivedReviews(): HasMany
@@ -179,6 +199,59 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->isAdmin() && ! $this->isSuspended();
+    }
+
+    /**
+     * Whether this admin may use a section of the panel.
+     */
+    public function hasAdminPermission(AdminPermission $permission): bool
+    {
+        return $this->isAdmin()
+            && ($this->is_super_admin || in_array($permission->value, $this->admin_permissions ?? [], true));
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->isAdmin() && $this->is_super_admin;
+    }
+
+    /**
+     * Email copies are on unless the person switched that kind off.
+     */
+    public function wantsEmailFor(NotificationType $type): bool
+    {
+        return ! in_array($type->value, $this->muted_email_notifications ?? [], true);
+    }
+
+    public function getAppAuthenticationSecret(): ?string
+    {
+        return $this->app_authentication_secret;
+    }
+
+    public function saveAppAuthenticationSecret(#[SensitiveParameter] ?string $secret): void
+    {
+        $this->forceFill(['app_authentication_secret' => $secret])->save();
+    }
+
+    public function getAppAuthenticationHolderName(): string
+    {
+        return $this->email;
+    }
+
+    /**
+     * @return ?array<string>
+     */
+    public function getAppAuthenticationRecoveryCodes(): ?array
+    {
+        return $this->app_authentication_recovery_codes;
+    }
+
+    /**
+     * @param  ?array<string>  $codes
+     */
+    public function saveAppAuthenticationRecoveryCodes(#[SensitiveParameter] ?array $codes): void
+    {
+        $this->forceFill(['app_authentication_recovery_codes' => $codes])->save();
     }
 
     #[Scope]

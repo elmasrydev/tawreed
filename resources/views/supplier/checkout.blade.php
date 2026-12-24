@@ -12,6 +12,9 @@
             @csrf
 
             {{-- Payment method --}}
+            @if ($plan->isFree())
+                <x-alert tone="success" :title="__('subscription.free_plan_title')">{{ __('subscription.free_plan_body') }}</x-alert>
+            @else
             <div class="card flex flex-col gap-3 p-4 sm:p-[18px]">
                 <h2 class="card-title">{{ __('subscription.payment_method') }}</h2>
 
@@ -26,6 +29,7 @@
                     </span>
                 </label>
             </div>
+            @endif
 
             {{-- Order summary --}}
             <div class="card flex flex-col gap-3 p-4 sm:p-[18px]">
@@ -54,8 +58,10 @@
                     </div>
                 </dl>
 
-                <button type="submit" class="btn btn-accent mt-1 h-11 w-full">{{ __('subscription.confirm_order') }}</button>
-                <p class="text-xs text-gray-500">{{ __('subscription.checkout_note') }}</p>
+                <button type="submit" class="btn btn-accent mt-1 h-11 w-full">{{ $plan->isFree() ? __('subscription.start_free') : __('subscription.confirm_order') }}</button>
+                @unless ($plan->isFree())
+                    <p class="text-xs text-gray-500">{{ __('subscription.checkout_note') }}</p>
+                @endunless
             </div>
         </form>
     </div>

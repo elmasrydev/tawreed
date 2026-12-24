@@ -46,6 +46,10 @@
             </x-slot:actions>
         </x-page-header>
 
+        @if ($rfq->isTargeted() && $rfq->targetSupplier?->supplierProfile)
+            <x-alert tone="accent" icon="send">{{ __('marketplace.rfq_goes_to', ['company' => $rfq->targetSupplier->supplierProfile->company_name]) }}</x-alert>
+        @endif
+
         @if ($rfq->isDraft())
             <x-alert tone="neutral" icon="edit">{{ __('buyer.draft_banner') }}</x-alert>
         @endif

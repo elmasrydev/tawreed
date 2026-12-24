@@ -21,6 +21,7 @@
     ];
 
     $planPrices = $plans
+        ->reject(fn ($plan): bool => $plan->isFree())
         ->map(fn ($plan): string => __('landing.faq_price_for', ['price' => $formatEgp($plan->price_egp), 'name' => $plan->name]))
         ->all();
 
@@ -42,7 +43,7 @@
 @endphp
 
 <x-layouts.marketing :title="__('landing.page_title')">
-    <x-landing.nav :links="$navLinks" :categories="$menuCategories" />
+    <x-landing.nav :categories="$menuCategories" />
 
     <main class="overflow-x-clip">
         {{-- RFQ search --}}
@@ -58,6 +59,10 @@
                 <button type="submit" class="btn btn-accent h-12 rounded-card px-7 text-[15px]">{{ __('landing.search_button') }}</button>
             </form>
         </section>
+
+        @if ($banners->isNotEmpty())
+            <x-landing.banners :banners="$banners" />
+        @endif
 
         {{-- Hero --}}
         <section class="{{ $container }} grid items-center gap-12 pt-10 pb-16 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pt-20 lg:pb-[72px]">
@@ -125,6 +130,60 @@
                 @endif
             </div>
         </section>
+
+        @if ($partnerships->isNotEmpty())
+            <x-landing.partners :partnerships="$partnerships" />
+        @endif
+
+        <x-landing.stats :stats="$stats" />
+
+        {{-- Latest offers: a discount leaves the strip by itself when it ends --}}
+        @if ($offers->isNotEmpty())
+            <section id="offers" class="{{ $container }} flex scroll-mt-20 flex-col gap-6 pt-16" data-testid="latest-offers">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <x-landing.section-heading :eyebrow="__('landing.offers_eyebrow')" :title="__('landing.offers_title')" align="start" size="md" />
+                    <a href="{{ route('products.index', ['offers' => 1]) }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-500">
+                        {{ __('landing.view_all') }}
+                        <x-lucide name="arrow-right" :size="15" />
+                    </a>
+                </div>
+                <div class="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-0 sm:px-0">
+                    @foreach ($offers as $product)
+                        <x-product-card :product="$product" class="w-[260px] shrink-0 snap-start" />
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        {{-- Governorates --}}
+        <section id="map" class="{{ $container }} flex scroll-mt-20 flex-col gap-6 py-16" data-testid="landing-map">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <x-landing.section-heading :eyebrow="__('landing.map_eyebrow')" :title="__('landing.map_title')" align="start" size="md" />
+                <a href="{{ route('governorates.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-500">
+                    {{ __('landing.view_all') }}
+                    <x-lucide name="arrow-right" :size="15" />
+                </a>
+            </div>
+            <x-egypt-map :governorates="$governorates" :stats="$governorateStats" />
+        </section>
+
+        {{-- Tenders --}}
+        @if ($tenders->isNotEmpty())
+            <section id="tenders" class="{{ $container }} flex scroll-mt-20 flex-col gap-6 pb-16" data-testid="landing-tenders">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <x-landing.section-heading :eyebrow="__('landing.tenders_eyebrow')" :title="__('landing.tenders_title')" align="start" size="md" />
+                    <a href="{{ route('tenders.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-500">
+                        {{ __('landing.view_all') }}
+                        <x-lucide name="arrow-right" :size="15" />
+                    </a>
+                </div>
+                <div class="grid gap-4 md:grid-cols-2">
+                    @foreach ($tenders as $tender)
+                        <x-tender-row :tender="$tender" />
+                    @endforeach
+                </div>
+            </section>
+        @endif
 
         {{-- Recent open requests --}}
         @if ($recentRfqs->isNotEmpty())
@@ -273,12 +332,16 @@
                                 <div>
                                     <h3 class="text-sm font-semibold text-gray-500">{{ $plan->name }}</h3>
                                     <div class="mt-1.5 flex items-baseline gap-1.5">
-                                        <span class="text-[40px] leading-none font-extrabold tracking-[-1px] text-brand-700 tabular">{{ $formatEgp($plan->price_egp) }}</span>
-                                        <span class="text-[15px] text-gray-500">{{ __('common.egp') }}</span>
+                                        <span class="text-[40px] leading-none font-extrabold tracking-[-1px] text-brand-700 tabular">{{ $plan->isFree() ? __('common.free') : $formatEgp($plan->price_egp) }}</span>
+                                        @unless ($plan->isFree())
+                                            <span class="text-[15px] text-gray-500">{{ __('common.egp') }}</span>
+                                        @endunless
                                     </div>
                                     <p class="mt-1.5 text-[13px] text-gray-400 tabular">
-                                        {{ __('landing.per_day', ['amount' => rtrim(rtrim(number_format((float) $plan->price_egp / max(1, $plan->days), 1), '0'), '.')]) }}
-                                        · {{ trans_choice('landing.plan_days', $plan->days) }}
+                                        @unless ($plan->isFree())
+                                            {{ __('landing.per_day', ['amount' => rtrim(rtrim(number_format((float) $plan->price_egp / max(1, $plan->days), 1), '0'), '.')]) }} ·
+                                        @endunless
+                                        {{ trans_choice('landing.plan_days', $plan->days) }}
                                     </p>
                                     @if ($plan->description)
                                         <p class="mt-2 text-[13px] leading-snug text-gray-600">{{ $plan->description }}</p>
@@ -347,11 +410,29 @@
             </section>
         @endif
 
+        {{-- Community initiatives --}}
+        @if ($initiatives->isNotEmpty())
+            <section id="initiatives" @class([$container, 'flex scroll-mt-20 flex-col gap-6 pb-16 lg:pb-24', 'pt-16 lg:pt-24' => $testimonials->isEmpty()]) data-testid="landing-initiatives">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <x-landing.section-heading :eyebrow="__('landing.initiatives_eyebrow')" :title="__('landing.initiatives_title')" align="start" size="md" />
+                    <a href="{{ route('initiatives.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-500">
+                        {{ __('landing.view_all') }}
+                        <x-lucide name="arrow-right" :size="15" />
+                    </a>
+                </div>
+                <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($initiatives as $initiative)
+                        <x-initiative-card :initiative="$initiative" />
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         {{-- FAQ --}}
         <section id="faq" @class([
             $container,
             'grid scroll-mt-20 items-start gap-8 pb-16 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-16 lg:pb-24',
-            'pt-16 lg:pt-24' => $testimonials->isEmpty(),
+            'pt-16 lg:pt-24' => $testimonials->isEmpty() && $initiatives->isEmpty(),
         ])>
             <div class="flex flex-col gap-3.5 lg:sticky lg:top-24">
                 <x-landing.section-heading :eyebrow="__('landing.faq_eyebrow')" :title="__('landing.faq_title')" align="start" size="md" />

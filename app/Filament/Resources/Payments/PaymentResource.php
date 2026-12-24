@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Payments;
 
+use App\Enums\AdminPermission;
 use App\Enums\PaymentStatus;
+use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Models\Payment;
 use BackedEnum;
@@ -18,6 +20,8 @@ use Filament\Tables\Table;
  */
 class PaymentResource extends Resource
 {
+    use RequiresAdminPermission;
+
     protected static ?string $model = Payment::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
@@ -102,5 +106,10 @@ class PaymentResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListPayments::route('/')];
+    }
+
+    protected static function adminPermission(): ?AdminPermission
+    {
+        return AdminPermission::Billing;
     }
 }

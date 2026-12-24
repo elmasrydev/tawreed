@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\QuoteStatus;
+use App\Enums\SampleStatus;
 use App\Enums\VatMode;
 use Database\Factories\QuoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -41,6 +42,9 @@ class Quote extends Model
             'rejected_at' => 'datetime',
             'status' => QuoteStatus::class,
             'vat_mode' => VatMode::class,
+            'sample_status' => SampleStatus::class,
+            'sample_requested_at' => 'datetime',
+            'sample_answered_at' => 'datetime',
         ];
     }
 

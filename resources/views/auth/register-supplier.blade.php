@@ -2,7 +2,7 @@
     $steps = [__('auth_ui.step_account'), __('auth_ui.step_company'), __('auth_ui.step_coverage'), __('auth_ui.step_documents')];
     $stepFields = [
         1 => ['name', 'phone', 'email', 'password'],
-        2 => ['company_name', 'commercial_reg_no', 'tax_number', 'facility_address', 'activity_description', 'payment_method'],
+        2 => ['company_name', 'company_type', 'governorate_id', 'industrial_zone_id', 'commercial_reg_no', 'tax_number', 'facility_address', 'activity_description', 'payment_method'],
         3 => ['governorate_ids', 'governorate_ids.*', 'category_ids', 'category_ids.*'],
         4 => ['documents.commercial_registration', 'documents.tax_card', 'documents.logo'],
     ];
@@ -61,6 +61,8 @@
                 <x-field name="commercial_reg_no" :label="__('ui.commercial_reg')" required placeholder="445210" dir="ltr" class="tabular" />
                 <x-field name="tax_number" :label="__('ui.tax_number')" required placeholder="204-881-337" dir="ltr" class="tabular" />
             </div>
+
+            <x-supplier.location-fields :governorates="$governorates" :zones="$zones" />
 
             <x-field name="facility_address" :label="__('ui.facility_address')" autocomplete="street-address" />
 
