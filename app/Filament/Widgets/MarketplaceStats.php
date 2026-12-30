@@ -42,6 +42,49 @@ class MarketplaceStats extends StatsOverviewWidget
      */
     protected function getStats(): array
     {
+        $pendingVerifications = SupplierProfile::query()->awaitingReview()->count();
+
+        return [
+            Stat::make(__('admin.users'), number_format(User::query()->where('role', '!=', UserRole::Admin)->count()))
+                ->description(__('admin.this_month', [
+                    'count' => '+'.User::query()->where('created_at', '>=', now()->startOfMonth())->count(),
+                ]))
+                ->descriptionColor('success')
+                ->url(UserResource::canAccess() ? UserResource::getUrl() : null)
+                ->extraAttributes(['class' => 'th-kpi-blue']),
+
+            Stat::make(__('admin.pending_verifications'), number_format($pendingVerifications))
+                ->description(__('admin.waiting_review'))
+                ->descriptionColor($pendingVerifications > 0 ? 'danger' : 'gray')
+                ->url(SupplierProfileResource::canAccess() ? SupplierProfileResource::getUrl(parameters: ['tab' => 'pending']) : null)
+                ->extraAttributes(['class' => 'th-kpi-orange']),
+
+            Stat::make(__('admin.active_rfqs'), number_format(Rfq::query()->where('status', RfqStatus::Open)->count()))
+                ->description(__('admin.this_week', [
+                    'count' => '+'.Rfq::query()->where('published_at', '>=', now()->subWeek())->count(),
+                ]))
+                ->descriptionColor('success')
+                ->url(RfqResource::canAccess() ? RfqResource::getUrl() : null)
+                ->extraAttributes(['class' => 'th-kpi-blue']),
+
+            Stat::make(__('admin.quotes_submitted'), number_format(Quote::query()->count()))
+                ->description(__('admin.this_week', [
+                    'count' => '+'.Quote::query()->where('created_at', '>=', now()->subWeek())->count(),
+                ]))
+                ->descriptionColor('gray')
+                ->extraAttributes(['class' => 'th-kpi-orange']),
+
+            ...(auth()->user()?->hasAdminPermission(AdminPermission::Billing) ? $this->billingStats() : []),
+        ];
+    }
+
+    /**
+     * Money and subscriptions, for admins who may see billing.
+     *
+     * @return array<int, Stat>
+     */
+    private function billingStats(): array
+    {
         $thisMonth = (float) Invoice::query()
             ->whereBetween('issued_at', [now()->startOfMonth(), now()])
             ->sum('total_egp');
@@ -53,39 +96,9 @@ class MarketplaceStats extends StatsOverviewWidget
             ])
             ->sum('total_egp');
 
-        $pendingVerifications = SupplierProfile::query()->awaitingReview()->count();
         $expiringSoon = Subscription::query()->expiringWithin(7)->count();
 
         return [
-            Stat::make(__('admin.users'), number_format(User::query()->where('role', '!=', UserRole::Admin)->count()))
-                ->description(__('admin.this_month', [
-                    'count' => '+'.User::query()->where('created_at', '>=', now()->startOfMonth())->count(),
-                ]))
-                ->descriptionColor('success')
-                ->url(UserResource::getUrl())
-                ->extraAttributes(['class' => 'th-kpi-blue']),
-
-            Stat::make(__('admin.pending_verifications'), number_format($pendingVerifications))
-                ->description(__('admin.waiting_review'))
-                ->descriptionColor($pendingVerifications > 0 ? 'danger' : 'gray')
-                ->url(SupplierProfileResource::getUrl(parameters: ['tab' => 'pending']))
-                ->extraAttributes(['class' => 'th-kpi-orange']),
-
-            Stat::make(__('admin.active_rfqs'), number_format(Rfq::query()->where('status', RfqStatus::Open)->count()))
-                ->description(__('admin.this_week', [
-                    'count' => '+'.Rfq::query()->where('published_at', '>=', now()->subWeek())->count(),
-                ]))
-                ->descriptionColor('success')
-                ->url(RfqResource::getUrl())
-                ->extraAttributes(['class' => 'th-kpi-blue']),
-
-            Stat::make(__('admin.quotes_submitted'), number_format(Quote::query()->count()))
-                ->description(__('admin.this_week', [
-                    'count' => '+'.Quote::query()->where('created_at', '>=', now()->subWeek())->count(),
-                ]))
-                ->descriptionColor('gray')
-                ->extraAttributes(['class' => 'th-kpi-orange']),
-
             Stat::make(__('admin.active_subscriptions'), number_format(Subscription::query()->current()->count()))
                 ->description(__('admin.expiring_soon').': '.$expiringSoon)
                 ->descriptionColor($expiringSoon > 0 ? 'warning' : 'gray')

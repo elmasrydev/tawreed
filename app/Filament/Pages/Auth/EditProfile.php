@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Auth;
 use App\Enums\NotificationType;
 use App\Models\User;
 use App\Rules\DiffersFromLinkedAccountPasswords;
+use App\Rules\StrongAdminPassword;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Schemas\Components\Component;
@@ -24,11 +25,14 @@ class EditProfile extends BaseEditProfile
     {
         return $schema->components([
             $this->getNameFormComponent(),
-            $this->getPasswordFormComponent()->rule(fn (): DiffersFromLinkedAccountPasswords => new DiffersFromLinkedAccountPasswords(
-                $this->getUser()->email,
-                $this->getUser()->phone,
-                $this->getUser()->getKey(),
-            )),
+            $this->getPasswordFormComponent()
+                ->helperText(__('auth_ui.admin_password_hint'))
+                ->rules(fn (Get $get): array => StrongAdminPassword::rules($this->getUser()->email, $get('name')))
+                ->rule(fn (): DiffersFromLinkedAccountPasswords => new DiffersFromLinkedAccountPasswords(
+                    $this->getUser()->email,
+                    $this->getUser()->phone,
+                    $this->getUser()->getKey(),
+                )),
             $this->getPasswordConfirmationFormComponent(),
             $this->getCurrentPasswordFormComponent(),
             CheckboxList::make('email_notifications')

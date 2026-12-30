@@ -12,14 +12,19 @@ class DocumentController extends Controller
 {
     public function store(UploadDocumentRequest $request, UploadSupplierDocument $uploadDocument): RedirectResponse
     {
+        $profile = $request->user()->supplierProfile;
+        $wasVerified = $profile->isVerified();
+
         $uploadDocument->handle(
-            $request->user()->supplierProfile,
+            $profile,
             SupplierDocumentType::from($request->validated('type')),
             $request->file('file'),
         );
 
         return redirect()
             ->route('supplier.account', ['tab' => 'documents'])
-            ->with('status', __('supplier.document_uploaded'));
+            ->with('status', $wasVerified && ! $profile->isVerified()
+                ? __('supplier.document_uploaded_badge_paused')
+                : __('supplier.document_uploaded'));
     }
 }

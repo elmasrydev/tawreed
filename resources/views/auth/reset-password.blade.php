@@ -10,7 +10,7 @@
         @csrf
 
         <div class="flex flex-col gap-3.5">
-            <x-field name="password" type="password" :label="__('auth_ui.new_password')" :hint="__('auth_ui.password_hint')"
+            <x-field name="password" type="password" :label="__('auth_ui.new_password')" :hint="$user->isAdmin() ? __('auth_ui.admin_password_hint') : __('auth_ui.password_hint')"
                      required autocomplete="new-password" class="h-[46px] text-[15px]" autofocus />
             <x-field name="password_confirmation" type="password" :label="__('ui.password_confirm')"
                      required autocomplete="new-password" class="h-[46px] text-[15px]" />

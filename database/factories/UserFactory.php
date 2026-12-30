@@ -2,9 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\AdminRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -56,20 +58,42 @@ class UserFactory extends Factory
             ->has(SupplierProfileFactory::new(), 'supplierProfile');
     }
 
-    public function admin(): static
-    {
-        return $this->state(fn (array $attributes): array => ['role' => UserRole::Admin, 'is_super_admin' => true]);
-    }
-
     /**
-     * An admin limited to some sections of the panel.
+     * A super admin who has already set up two-factor sign-in.
      */
-    public function limitedAdmin(AdminPermission ...$permissions): static
+    public function admin(): static
     {
         return $this->state(fn (array $attributes): array => [
             'role' => UserRole::Admin,
+            'is_super_admin' => true,
+            'app_authentication_secret' => 'JBSWY3DPEHPK3PXP',
+        ]);
+    }
+
+    public function withoutTwoFactor(): static
+    {
+        return $this->state(fn (array $attributes): array => ['app_authentication_secret' => null]);
+    }
+
+    /**
+     * An admin who may do everything, but only in some sections of the panel.
+     */
+    public function limitedAdmin(AdminPermission ...$permissions): static
+    {
+        return $this->adminWithRole(AdminRole::factory()->state([
+            'permissions' => collect($permissions)
+                ->mapWithKeys(fn (AdminPermission $permission): array => [
+                    $permission->value => array_map(fn (AdminAbility $ability): string => $ability->value, $permission->abilities()),
+                ])
+                ->all(),
+        ]));
+    }
+
+    public function adminWithRole(AdminRole|AdminRoleFactory $role): static
+    {
+        return $this->admin()->state(fn (array $attributes): array => [
             'is_super_admin' => false,
-            'admin_permissions' => array_map(fn (AdminPermission $permission): string => $permission->value, $permissions),
+            'admin_role_id' => $role,
         ]);
     }
 

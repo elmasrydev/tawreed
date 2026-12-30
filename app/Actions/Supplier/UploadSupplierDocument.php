@@ -19,13 +19,17 @@ class UploadSupplierDocument
 
     /**
      * Adds a legal document, or replaces the one of the same type. Any new file
-     * needs a fresh review, and a rejected supplier who re-uploads goes back
-     * into the verification queue.
+     * needs a fresh review. A rejected supplier who re-uploads goes back into
+     * the verification queue, and so does a verified one who replaces an
+     * accepted mandatory document: their badge waits for the new file.
      */
     public function handle(SupplierProfile $profile, SupplierDocumentType $type, UploadedFile $file): SupplierDocument
     {
         return DB::transaction(function () use ($profile, $type, $file): SupplierDocument {
             $document = $profile->documents()->firstOrNew(['type' => $type]);
+
+            $replacesAccepted = $document->status === DocumentStatus::Accepted
+                && in_array($type, SupplierDocumentType::required(), true);
 
             $document->forceFill([
                 'status' => DocumentStatus::Pending,
@@ -38,6 +42,10 @@ class UploadSupplierDocument
 
             if ($profile->verification_status === VerificationStatus::Rejected) {
                 $profile->forceFill(['verification_status' => VerificationStatus::Pending])->save();
+            }
+
+            if ($replacesAccepted) {
+                $profile->returnToReview();
             }
 
             if (! auth()->user()?->isAdmin()) {

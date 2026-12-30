@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SupplierProfiles\Pages;
 
+use App\Enums\AdminAbility;
 use App\Enums\UserRole;
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
@@ -23,6 +24,7 @@ class ListSupplierProfiles extends ListRecords
     {
         return [
             Action::make('createSupplier')
+                ->authorize(fn (): bool => UserResource::allows(AdminAbility::Create))
                 ->label(__('admin.new_supplier'))
                 ->icon(Heroicon::OutlinedPlus)
                 ->url(UserResource::getUrl('create', ['role' => UserRole::Supplier->value])),

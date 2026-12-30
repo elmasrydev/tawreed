@@ -13,6 +13,7 @@ use Database\Factories\SupplierProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,7 @@ class SupplierProfile extends Model implements HasMedia
             'verification_status' => VerificationStatus::class,
             'company_type' => CompanyType::class,
             'verified_at' => 'datetime',
+            'first_verified_at' => 'datetime',
             'catalog_approved_at' => 'datetime',
             'rating_avg' => 'decimal:2',
         ];
@@ -88,6 +90,21 @@ class SupplierProfile extends Model implements HasMedia
     public function documents(): HasMany
     {
         return $this->hasMany(SupplierDocument::class);
+    }
+
+    /**
+     * Accepted documents the supplier can attach again without uploading them.
+     *
+     * @return Collection<int, SupplierDocument>
+     */
+    public function reusableDocuments(): Collection
+    {
+        return $this->documents()
+            ->where('status', DocumentStatus::Accepted)
+            ->with('media')
+            ->get()
+            ->filter(fn (SupplierDocument $document): bool => $document->hasMedia('file'))
+            ->values();
     }
 
     public function portfolioItems(): HasMany
@@ -147,6 +164,23 @@ class SupplierProfile extends Model implements HasMedia
             ->where('status', DocumentStatus::Accepted)
             ->distinct()
             ->count('type') === count($required);
+    }
+
+    /**
+     * Takes the badge from a verified supplier until an admin approves them
+     * again. Anyone else keeps their status. Returns whether it changed.
+     */
+    public function returnToReview(): bool
+    {
+        if (! $this->isVerified()) {
+            return false;
+        }
+
+        return $this->forceFill([
+            'verification_status' => VerificationStatus::Pending,
+            'verification_note' => null,
+            'verified_at' => null,
+        ])->save();
     }
 
     /**

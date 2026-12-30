@@ -48,6 +48,7 @@ return [
     'online_payment_body' => 'Pay securely through Paymob. You will be taken to the payment page, where you can pay by debit or credit card, mobile wallet or Apple Pay.',
     'confirm_order' => 'Proceed to payment',
     'checkout_note' => 'Your subscription starts and your electronic invoice is issued as soon as the payment is confirmed.',
+    'checkout_renewal_note' => 'Your current plan runs until :date. Once the payment is confirmed, the new period is added after that date, so you keep all your remaining days, and your electronic invoice is issued.',
     'payment_pending' => 'Your payment is being processed. Your plan will activate as soon as it is confirmed.',
 
     'free_plan_used' => 'You have already used this free plan. Choose another one.',

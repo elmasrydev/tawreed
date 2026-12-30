@@ -13,7 +13,7 @@ class TenderApplicationFileController extends Controller
      */
     public function __invoke(TenderApplication $tenderApplication, int $media): Media
     {
-        Gate::authorize('view', $tenderApplication);
+        Gate::authorize('viewDocuments', $tenderApplication);
 
         return $tenderApplication->getMedia('documents')->firstWhere('id', $media) ?? abort(404);
     }

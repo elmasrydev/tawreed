@@ -108,6 +108,8 @@ return [
     'document_upload' => 'Upload',
     'document_replace' => 'Replace',
     'document_uploaded' => 'Document uploaded. Our team will review it shortly.',
+    'document_uploaded_badge_paused' => 'Document uploaded. Your verified badge is paused until our team approves the new file.',
+    'document_replace_confirm' => 'Replacing an approved document pauses your verified badge, and you cannot send offers until our team approves the new file. Continue?',
     'tab_portfolio' => 'Portfolio',
     'portfolio_heading' => 'Previous work',
     'portfolio_hint' => 'Show buyers projects you have delivered. Entries appear on your public profile.',

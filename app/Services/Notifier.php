@@ -39,6 +39,7 @@ class Notifier
         $admins = User::query()
             ->role(UserRole::Admin)
             ->active()
+            ->with('adminRole')
             ->get()
             ->filter(fn (User $admin): bool => $permission === null || $admin->hasAdminPermission($permission));
 

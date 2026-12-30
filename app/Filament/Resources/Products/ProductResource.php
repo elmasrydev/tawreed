@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products;
 
 use App\Actions\Admin\ToggleProductVisibility;
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\Products\Pages\ListProducts;
@@ -108,6 +109,7 @@ class ProductResource extends Resource
                     ->visible(fn (Product $record): bool => $record->isPubliclyVisible())
                     ->url(fn (Product $record): string => route('products.show', $record), shouldOpenInNewTab: true),
                 Action::make('toggleVisibility')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(fn (Product $record): string => $record->isHiddenByAdmin() ? __('admin.show_product') : __('admin.hide_product'))
                     ->icon(fn (Product $record): Heroicon => $record->isHiddenByAdmin() ? Heroicon::OutlinedEye : Heroicon::OutlinedEyeSlash)
                     ->color(fn (Product $record): string => $record->isHiddenByAdmin() ? 'success' : 'danger')

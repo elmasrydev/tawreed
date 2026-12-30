@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TenderApplications;
 
 use App\Actions\Admin\ReviewTenderApplication;
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\TenderApplicationStatus;
 use App\Enums\TenderDepositStatus;
@@ -86,6 +87,7 @@ class TenderApplicationResource extends Resource
                 ->label(__('tenders.documents'))
                 ->state(fn (TenderApplication $record): HtmlString => self::documentLinks($record))
                 ->html()
+                ->visible(fn (): bool => self::allows(AdminAbility::ViewSensitive))
                 ->columnSpanFull(),
             TextEntry::make('admin_note')->label(__('admin.note'))->placeholder('—')->columnSpanFull(),
             TextEntry::make('handler.name')->label(__('admin.decided_by'))->placeholder('—'),
@@ -122,6 +124,7 @@ class TenderApplicationResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 Action::make('review')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.update_status'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->fillForm(fn (TenderApplication $record): array => [

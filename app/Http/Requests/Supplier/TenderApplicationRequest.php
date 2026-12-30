@@ -33,8 +33,10 @@ class TenderApplicationRequest extends FormRequest
             'contact_phone' => ['required', 'string', new EgyptianMobile],
             'contact_email' => ['required', 'email', 'max:180'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'documents' => ['required', 'array', 'max:'.TenderApplication::MAX_DOCUMENTS],
+            'documents' => [Rule::requiredIf(blank($this->input('saved_document_ids'))), 'array', 'max:'.(TenderApplication::MAX_DOCUMENTS - count((array) $this->input('saved_document_ids')))],
             'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'saved_document_ids' => ['nullable', 'array'],
+            'saved_document_ids.*' => ['distinct', Rule::in($this->user()->supplierProfile->reusableDocuments()->modelKeys())],
         ];
     }
 
@@ -54,6 +56,7 @@ class TenderApplicationRequest extends FormRequest
             'notes' => __('tenders.notes'),
             'documents' => __('tenders.documents'),
             'documents.*' => __('tenders.documents'),
+            'saved_document_ids.*' => __('tenders.saved_documents'),
         ];
     }
 

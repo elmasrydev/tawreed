@@ -46,6 +46,7 @@ return [
     'account_title' => 'Create your account',
     'account_sub' => 'Your mobile number or email is your login.',
     'password_hint' => '8+ characters',
+    'admin_password_hint' => 'At least 15 characters. A few unrelated words work well.',
     'fix_errors' => 'Please check the highlighted fields.',
     'required_field' => 'Please fill in this field.',
 

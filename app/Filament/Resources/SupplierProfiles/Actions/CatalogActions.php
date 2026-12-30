@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\SupplierProfiles\Actions;
 
+use App\Enums\AdminAbility;
 use App\Enums\NotificationType;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\SupplierProfile;
 use App\Services\Notifier;
 use Filament\Actions\Action;
@@ -28,6 +30,7 @@ class CatalogActions
                 ->visible(fn (SupplierProfile $record): bool => $record->hasMedia('catalog'))
                 ->url(fn (SupplierProfile $record): string => route('companies.catalog', $record), shouldOpenInNewTab: true),
             Action::make('toggleCatalog')
+                ->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::Approve))
                 ->label(fn (SupplierProfile $record): string => $record->catalog_approved_at
                     ? __('admin.hide_catalog')
                     : __('admin.approve_catalog'))
