@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\AdminPermission;
 use App\Models\Rfq;
 use App\Models\User;
 use App\Support\QuoteEligibility;
@@ -14,7 +15,7 @@ class RfqPolicy
      */
     public function view(User $user, Rfq $rfq): bool
     {
-        return $user->id === $rfq->buyer_id || $user->isAdmin();
+        return $user->id === $rfq->buyer_id || $user->hasAdminPermission(AdminPermission::Rfqs);
     }
 
     /**
@@ -23,7 +24,7 @@ class RfqPolicy
      */
     public function browse(User $user, Rfq $rfq): bool
     {
-        if ($user->id === $rfq->buyer_id || $user->isAdmin()) {
+        if ($user->id === $rfq->buyer_id || $user->hasAdminPermission(AdminPermission::Rfqs)) {
             return true;
         }
 

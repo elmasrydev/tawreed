@@ -110,6 +110,14 @@ return [
         'received' => 'تم الاستلام',
         'refunded' => 'تم الرد',
     ],
+    'admin_ability' => [
+        'view' => 'عرض',
+        'create' => 'إضافة',
+        'edit' => 'تعديل',
+        'delete' => 'حذف',
+        'approve' => 'اعتماد أو قرار',
+        'view_sensitive' => 'فتح المستندات الحساسة',
+    ],
     'admin_permission' => [
         'suppliers' => 'الموردون والتوثيق',
         'users' => 'المستخدمون',

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\PasswordResetNotification;
 use App\Rules\DiffersFromLinkedAccountPasswords;
+use App\Rules\StrongAdminPassword;
 use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +53,8 @@ class PasswordResetController extends Controller
 
         $validated = $request->validate([
             'password' => [
-                'required', 'string', 'confirmed', Password::defaults(),
+                'required', 'string', 'confirmed',
+                ...($user->isAdmin() ? StrongAdminPassword::rules($user->email, $user->name) : [Password::defaults()]),
                 new DiffersFromLinkedAccountPasswords($user->email, $user->phone, $user->id),
             ],
         ]);

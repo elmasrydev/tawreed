@@ -3,25 +3,28 @@
 namespace App\Filament\Resources\Users;
 
 use App\Actions\Admin\DecideSupplierVerification;
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
 use App\Filament\Concerns\RequiresAdminPermission;
 use App\Filament\Resources\SupplierProfiles\Schemas\SupplierProfileFields;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Models\AdminRole;
 use App\Models\BusinessType;
 use App\Models\Governorate;
 use App\Models\User;
 use App\Rules\DiffersFromLinkedAccountPasswords;
 use App\Rules\EgyptianMobile;
+use App\Rules\StrongAdminPassword;
 use App\Rules\UniqueContactForRole;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -94,7 +97,9 @@ class UserResource extends Resource
                     ->label(__('ui.password'))
                     ->password()
                     ->revealable()
-                    ->rule(Password::defaults())
+                    ->rules(fn (Get $get, ?User $record): array => self::roleOf($get, $record) === UserRole::Admin
+                        ? StrongAdminPassword::rules($get('email'), $get('name'))
+                        : [Password::defaults()])
                     ->rule(fn (Get $get, ?User $record): DiffersFromLinkedAccountPasswords => new DiffersFromLinkedAccountPasswords(
                         $get('email'),
                         $get('phone'),
@@ -102,7 +107,10 @@ class UserResource extends Resource
                     ))
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->dehydrated(fn (?string $state): bool => filled($state))
-                    ->helperText(fn (string $operation): ?string => $operation === 'edit' ? __('admin.password_keep_hint') : null),
+                    ->helperText(fn (Get $get, ?User $record, string $operation): ?string => collect([
+                        $operation === 'edit' ? __('admin.password_keep_hint') : null,
+                        self::roleOf($get, $record) === UserRole::Admin ? __('auth_ui.admin_password_hint') : null,
+                    ])->filter()->implode(' ') ?: null),
                 Select::make('role')
                     ->label(__('admin.role'))
                     ->options(fn (): array => self::enumOptions(array_filter(
@@ -118,8 +126,8 @@ class UserResource extends Resource
                     ->options(fn (): array => self::enumOptions(UserStatus::cases()))
                     ->default(UserStatus::Active->value)
                     ->required()
-                    ->disabled(fn (?User $record): bool => $record?->is(auth()->user()) ?? false)
-                    ->dehydrated(fn (?User $record): bool => ! ($record?->is(auth()->user()) ?? false)),
+                    ->disabled(fn (?User $record): bool => ! self::canChangeStatus($record))
+                    ->dehydrated(fn (?User $record): bool => self::canChangeStatus($record)),
             ]),
 
             // Nobody edits their own access, so a super admin always remains.
@@ -131,11 +139,11 @@ class UserResource extends Resource
                         ->label(__('admin.super_admin'))
                         ->helperText(__('admin.super_admin_hint'))
                         ->live(),
-                    CheckboxList::make('admin_permissions')
-                        ->label(__('admin.permissions'))
-                        ->options(fn (): array => self::enumOptions(AdminPermission::cases()))
-                        ->columns(2)
-                        ->bulkToggleable()
+                    Select::make('admin_role_id')
+                        ->label(__('admin.admin_role_singular'))
+                        ->helperText(__('admin.admin_role_hint'))
+                        ->options(fn (): array => AdminRole::query()->orderBy('id')->get()->pluck('name', 'id')->all())
+                        ->required()
                         ->hidden(fn (Get $get): bool => (bool) $get('is_super_admin')),
                 ]),
             Section::make(__('admin.buyer_company'))
@@ -182,7 +190,7 @@ class UserResource extends Resource
     }
 
     /**
-     * @param  array<int, UserRole|UserStatus|VerificationStatus|AdminPermission>  $cases
+     * @param  array<int, UserRole|UserStatus|VerificationStatus>  $cases
      * @return array<string, string>
      */
     private static function enumOptions(array $cases): array
@@ -199,6 +207,20 @@ class UserResource extends Resource
     }
 
     /**
+     * Nobody changes their own status, and a supplier's status belongs to the
+     * admins who may approve suppliers.
+     */
+    private static function canChangeStatus(?User $record): bool
+    {
+        return match (true) {
+            $record === null => true,
+            $record->is(auth()->user()) => false,
+            $record->isSupplier() => SupplierProfileResource::allows(AdminAbility::Approve),
+            default => true,
+        };
+    }
+
+    /**
      * Admin accounts are managed by super admins only.
      */
     public static function getEloquentQuery(): Builder
@@ -211,7 +233,7 @@ class UserResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query
-                ->with(['buyerProfile.businessType', 'buyerProfile.governorate', 'supplierProfile']))
+                ->with(['adminRole', 'buyerProfile.businessType', 'buyerProfile.governorate', 'supplierProfile']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('name')->label(__('ui.manager_name'))->searchable()->sortable()->weight('bold'),
@@ -235,7 +257,12 @@ class UserResource extends Resource
                 TextColumn::make('role')
                     ->label(__('admin.role'))
                     ->badge()
-                    ->formatStateUsing(fn (UserRole $state): string => $state->label()),
+                    ->formatStateUsing(fn (UserRole $state): string => $state->label())
+                    ->description(fn (User $record): ?string => match (true) {
+                        ! $record->isAdmin() => null,
+                        $record->is_super_admin => __('admin.super_admin'),
+                        default => $record->adminRole?->name ?? __('admin.no_admin_role'),
+                    }),
                 TextColumn::make('linked_account')
                     ->label(__('admin.linked_account'))
                     ->badge()
@@ -286,6 +313,9 @@ class UserResource extends Resource
                         : Heroicon::OutlinedPauseCircle)
                     ->color(fn (User $record): string => $record->isSuspended() ? 'success' : 'danger')
                     ->requiresConfirmation()
+                    ->authorize(fn (User $record): bool => $record->supplierProfile
+                        ? SupplierProfileResource::allows(AdminAbility::Approve)
+                        : self::allows(AdminAbility::Edit))
                     ->hidden(fn (User $record): bool => $record->isAdmin())
                     ->action(function (User $record): void {
                         $suspended = $record->isSuspended();

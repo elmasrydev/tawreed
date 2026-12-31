@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\MarketplaceStats;
 use App\Filament\Widgets\SubscriptionRevenueChart;
@@ -17,13 +18,16 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Pages\Page as ResourcePage;
 use Filament\Support\Enums\Width;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -72,6 +76,18 @@ class AdminPanelProvider extends PanelProvider
 
         // Phones get card-like rows instead of a sideways-scrolling table.
         Table::configureUsing(fn (Table $table): Table => $table->stackedOnMobile());
+
+        // Filament does not check permissions on switches inside a table.
+        ToggleColumn::configureUsing(fn (ToggleColumn $column): ToggleColumn => $column->disabled(
+            fn (ToggleColumn $column, ?Model $record): bool => ! self::canEditInTable($column, $record),
+        ));
+    }
+
+    private static function canEditInTable(ToggleColumn $column, ?Model $record): bool
+    {
+        $page = $column->getLivewire();
+
+        return $record !== null && $page instanceof ResourcePage && $page::getResource()::canEdit($record);
     }
 
     public function panel(Panel $panel): Panel
@@ -80,9 +96,10 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(Login::class)
             ->profile(EditProfile::class, isSimple: false)
-            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()])
+            // One 30-second code either side allows for a phone clock that drifts.
+            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()->codeWindow(1)], isRequired: true)
             ->databaseNotifications()
             ->brandName('TawreedHub')
             ->brandLogo(fn (): View => view('filament.admin.brand-logo'))

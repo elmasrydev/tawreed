@@ -4,8 +4,10 @@ namespace App\Filament\Resources\SupplierProfiles\RelationManagers;
 
 use App\Actions\Admin\DecideSupplierDocument;
 use App\Actions\Supplier\UploadSupplierDocument;
+use App\Enums\AdminAbility;
 use App\Enums\DocumentStatus;
 use App\Enums\SupplierDocumentType;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\SupplierDocument;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -60,6 +62,7 @@ class DocumentsRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('upload')
+                    ->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::Edit))
                     ->label(__('admin.upload_document'))
                     ->icon(Heroicon::OutlinedArrowUpTray)
                     ->schema([
@@ -88,6 +91,7 @@ class DocumentsRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('open')
+                    ->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::ViewSensitive))
                     ->label(__('admin.open_file'))
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->color('gray')
@@ -106,6 +110,7 @@ class DocumentsRelationManager extends RelationManager
         bool $requiresNote = false,
     ): Action {
         return Action::make($key)
+            ->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::Approve))
             ->label(__("admin.{$key}"))
             ->icon($icon)
             ->color($color)

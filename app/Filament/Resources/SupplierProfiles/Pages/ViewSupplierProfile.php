@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SupplierProfiles\Pages;
 
+use App\Enums\AdminAbility;
 use App\Filament\Resources\SupplierProfiles\Actions\CatalogActions;
 use App\Filament\Resources\SupplierProfiles\Actions\VerificationActions;
 use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
@@ -22,6 +23,7 @@ class ViewSupplierProfile extends ViewRecord
             ...CatalogActions::make(),
             EditAction::make(),
             Action::make('editAccount')
+                ->authorize(fn (): bool => UserResource::allows(AdminAbility::Edit))
                 ->label(__('admin.edit_account'))
                 ->icon(Heroicon::OutlinedUser)
                 ->color('gray')

@@ -30,5 +30,7 @@ return [
     'notes' => 'ملاحظات',
     'documents' => 'المستندات',
     'documents_hint' => 'PDF أو JPG أو PNG حتى 10 م.ب للملف، وبحد أقصى :count ملفات',
+    'saved_documents' => 'المستندات المحفوظة',
+    'saved_documents_hint' => 'أرفق مستندات معتمدة من ملف شركتك',
     'send_application' => 'إرسال الطلب',
 ];

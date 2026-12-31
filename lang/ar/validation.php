@@ -33,6 +33,9 @@ return [
         'string' => 'يجب ألا يقل :attribute عن :min حرفًا.',
     ],
     'numeric' => 'يجب أن يكون :attribute رقمًا.',
+    'password' => [
+        'uncompromised' => 'ظهرت :attribute هذه في تسريب بيانات. اختر واحدة أخرى.',
+    ],
     'required' => 'حقل :attribute مطلوب.',
     'string' => 'يجب أن يكون :attribute نصًا.',
     'unique' => ':attribute مستخدم من قبل.',

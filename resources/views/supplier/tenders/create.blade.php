@@ -28,6 +28,19 @@
 
             <section class="card flex flex-col gap-3 p-5 sm:p-6">
                 <h2 class="card-title"><x-lucide name="paperclip" :size="16" class="text-brand-500" />{{ __('tenders.documents') }}</h2>
+                @if ($savedDocuments->isNotEmpty())
+                    <fieldset class="flex flex-col gap-2">
+                        <legend class="mb-2 text-[13px] font-semibold text-gray-700">{{ __('tenders.saved_documents_hint') }}</legend>
+                        @foreach ($savedDocuments as $document)
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900">
+                                <input type="checkbox" name="saved_document_ids[]" value="{{ $document->id }}" class="size-4 accent-brand-700"
+                                       @checked(in_array((string) $document->id, (array) old('saved_document_ids', []), true))>
+                                {{ $document->type->label() }}
+                            </label>
+                        @endforeach
+                    </fieldset>
+                    @error('saved_document_ids.*') <p class="error-text">{{ $message }}</p> @enderror
+                @endif
                 <x-file-drop name="documents[]" id="documents" multiple accept=".pdf,.jpg,.jpeg,.png" :hint="__('tenders.documents_hint', ['count' => App\Models\TenderApplication::MAX_DOCUMENTS])" />
                 @error('documents') <p class="error-text">{{ $message }}</p> @enderror
                 @error('documents.*') <p class="error-text">{{ $message }}</p> @enderror

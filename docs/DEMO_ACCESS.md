@@ -12,7 +12,7 @@ Go to `http://tawreed.test/login` and enter two things:
 > **The password is the word `password` for every account, including the admin.**
 > The phone number listed beside each account is an *alternative username* you may type instead of the email. It is never the password. Entering the phone number in the password box gives "بيانات الدخول غير صحيحة".
 
-The admin dashboard is a separate door: `http://tawreed.test/admin`, same email and password.
+The admin dashboard is a separate door: `http://tawreed.test/admin`, same email and password. The first time, it asks you to set up two-factor sign-in with an authenticator app. After that, every sign-in needs a code from the app.
 
 The interface is Arabic by default. Use the **EN | English** button in the header to switch language at any time; the choice is saved on the account.
 

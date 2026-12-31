@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Subscriptions;
 use App\Actions\Subscription\GrantPlan;
 use App\Actions\Subscription\RecordManualPayment;
 use App\Actions\Subscription\SubscribeToPlan;
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\ManualPaymentMethod;
 use App\Enums\SubscriptionStatus;
@@ -121,6 +122,7 @@ class SubscriptionResource extends Resource
             ])
             ->headerActions([
                 Action::make('recordPayment')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Create))
                     ->label(__('admin.record_payment'))
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->modalDescription(__('admin.record_payment_hint'))
@@ -173,6 +175,7 @@ class SubscriptionResource extends Resource
                         Notification::make()->success()->title(__('admin.record_payment_done'))->send();
                     }),
                 Action::make('grantPlan')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.grant_plan'))
                     ->icon(Heroicon::OutlinedGift)
                     ->modalDescription(__('admin.grant_plan_hint'))
@@ -194,6 +197,7 @@ class SubscriptionResource extends Resource
             ])
             ->recordActions([
                 Action::make('cancel')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.cancel_subscription'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -206,6 +210,7 @@ class SubscriptionResource extends Resource
                         Notification::make()->success()->title(__('admin.saved'))->send();
                     }),
                 Action::make('extend')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.extend'))
                     ->icon(Heroicon::OutlinedCalendarDays)
                     ->color('success')

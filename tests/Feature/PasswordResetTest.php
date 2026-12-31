@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Notifications\PasswordResetNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
@@ -78,13 +79,15 @@ it('refuses expired, altered and suspended links', function (): void {
 
 it('sends an admin back to the panel, where the second step still applies', function (): void {
     $admin = User::factory()->admin()->create(['email' => 'boss@nile.test']);
-    $admin->saveAppAuthenticationSecret('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP');
+    Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
 
     $this->get(route('filament.admin.auth.login'))->assertOk()->assertSee(route('password.request'), false);
     $this->post(PasswordResetNotification::url($admin), ['password' => 'New-secret-22', 'password_confirmation' => 'New-secret-22'])
+        ->assertSessionHasErrors('password');
+    $this->post(PasswordResetNotification::url($admin), ['password' => 'violet-harbor-trumpet', 'password_confirmation' => 'violet-harbor-trumpet'])
         ->assertRedirect(route('filament.admin.auth.login'));
 
-    $this->post(route('login'), ['login' => 'boss@nile.test', 'password' => 'New-secret-22'])
+    $this->post(route('login'), ['login' => 'boss@nile.test', 'password' => 'violet-harbor-trumpet'])
         ->assertSessionHasErrors(['login' => __('auth.admin_two_factor')]);
     $this->assertGuest();
 });

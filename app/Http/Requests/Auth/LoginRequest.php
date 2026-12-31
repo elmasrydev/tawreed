@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Services\AdminLoginThrottle;
 use App\Support\PhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -53,7 +54,7 @@ class LoginRequest extends FormRequest
         }
 
         // This form has no second step, so it must not let such an admin past it.
-        if ($user->isAdmin() && $user->getAppAuthenticationSecret() !== null) {
+        if ($user->isAdmin() && $user->hasTwoFactorEnabled()) {
             throw ValidationException::withMessages(['login' => __('auth.admin_two_factor')]);
         }
 
@@ -62,7 +63,9 @@ class LoginRequest extends FormRequest
 
     /**
      * A buyer and a supplier account may share an email or phone, each with
-     * its own password, so the password decides which account signs in.
+     * its own password, so the password decides which account signs in. Wrong
+     * guesses count against an admin account here as in the panel, and a
+     * locked one is treated as no match at all.
      */
     protected function matchingAccount(): ?User
     {
@@ -70,11 +73,23 @@ class LoginRequest extends FormRequest
         $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
         $password = $this->string('password')->toString();
 
-        return User::query()
+        $throttle = app(AdminLoginThrottle::class);
+
+        $accounts = User::query()
             ->where($field, $field === 'phone' ? PhoneNumber::normalize($login) : $login)
             ->orderBy('id')
             ->get()
-            ->first(fn (User $user): bool => Hash::check($password, $user->password));
+            ->reject(fn (User $user): bool => $user->isAdmin() && $throttle->isLocked($user->email));
+
+        $match = $accounts->first(fn (User $user): bool => Hash::check($password, $user->password));
+
+        if ($match === null) {
+            $accounts
+                ->filter(fn (User $user): bool => $user->isAdmin())
+                ->each(fn (User $admin) => $throttle->recordFailure($admin->email));
+        }
+
+        return $match;
     }
 
     protected function ensureIsNotRateLimited(): void

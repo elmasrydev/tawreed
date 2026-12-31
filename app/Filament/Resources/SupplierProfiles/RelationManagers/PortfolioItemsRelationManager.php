@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\SupplierProfiles\RelationManagers;
 
+use App\Enums\AdminAbility;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\PortfolioItem;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -48,7 +50,7 @@ class PortfolioItemsRelationManager extends RelationManager
                 TextColumn::make('year')->label(__('supplier.portfolio_year'))->placeholder('—'),
             ])
             ->recordActions([
-                DeleteAction::make(),
+                DeleteAction::make()->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::Delete)),
             ]);
     }
 }

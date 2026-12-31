@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\SupplierProfiles\Schemas;
 
+use App\Enums\AdminAbility;
 use App\Enums\CompanyType;
+use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Models\Category;
 use App\Models\Governorate;
 use App\Models\IndustrialZone;
@@ -49,8 +51,8 @@ class SupplierProfileFields
                     ->get()
                     ->pluck('name', 'id')
                     ->all()),
-            TextInput::make('commercial_reg_no')->label(__('ui.commercial_reg'))->required()->maxLength(60),
-            TextInput::make('tax_number')->label(__('ui.tax_number'))->required()->maxLength(60),
+            self::identifier('commercial_reg_no', __('ui.commercial_reg'), $usesRelationships),
+            self::identifier('tax_number', __('ui.tax_number'), $usesRelationships),
             TextInput::make('years_active')->label(__('buyer.stat_years_active'))->integer()->minValue(0)->maxValue(200),
             TextInput::make('payment_method')->label(__('ui.payment_method'))->maxLength(120),
             TextInput::make('facility_address')->label(__('ui.facility_address'))->maxLength(255),
@@ -59,6 +61,20 @@ class SupplierProfileFields
                 ->required(),
             self::multiSelect('category_ids', 'categories', __('ui.categories'), Category::class, $usesRelationships),
         ];
+    }
+
+    /**
+     * Changing a verified identifier sends the company back to review, so on
+     * an existing profile it takes an admin who may also approve suppliers.
+     */
+    private static function identifier(string $field, string $label, bool $isExistingProfile): TextInput
+    {
+        return TextInput::make($field)
+            ->label($label)
+            ->required()
+            ->maxLength(60)
+            ->disabled(fn (): bool => $isExistingProfile && ! SupplierProfileResource::allows(AdminAbility::Approve))
+            ->helperText($isExistingProfile ? __('admin.identifier_change_hint') : null);
     }
 
     /**

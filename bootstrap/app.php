@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureSupplierSubscribed;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SetLocale::class,
             EnsureUserIsActive::class,
+            EnsureAdminTwoFactorIsEnabled::class,
             RecordVisit::class,
         ]);
 

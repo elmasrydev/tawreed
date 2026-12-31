@@ -31,6 +31,7 @@ class TenderApplicationController extends Controller
             'tender' => $tender,
             'supplier' => $request->user(),
             'profile' => $request->user()->supplierProfile,
+            'savedDocuments' => $request->user()->supplierProfile->reusableDocuments(),
         ]);
     }
 
@@ -43,8 +44,9 @@ class TenderApplicationController extends Controller
         $applyToTender->handle(
             $tender,
             $request->user(),
-            Arr::except($request->validated(), ['tender_number', 'documents']),
+            Arr::except($request->validated(), ['tender_number', 'documents', 'saved_document_ids']),
             $request->file('documents', []),
+            $request->user()->supplierProfile->reusableDocuments()->only($request->validated('saved_document_ids') ?? []),
         );
 
         return redirect()->route('supplier.tenders.index')->with('status', __('tenders.applied'));

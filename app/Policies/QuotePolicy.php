@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\AdminPermission;
 use App\Enums\SampleStatus;
 use App\Models\Quote;
 use App\Models\User;
@@ -16,7 +17,7 @@ class QuotePolicy
     {
         return $user->id === $quote->supplier_id
             || $user->id === $quote->rfq->buyer_id
-            || $user->isAdmin();
+            || $user->hasAdminPermission(AdminPermission::Rfqs);
     }
 
     /**

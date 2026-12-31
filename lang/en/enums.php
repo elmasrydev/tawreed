@@ -110,6 +110,14 @@ return [
         'received' => 'Received',
         'refunded' => 'Refunded',
     ],
+    'admin_ability' => [
+        'view' => 'View',
+        'create' => 'Create',
+        'edit' => 'Edit',
+        'delete' => 'Delete',
+        'approve' => 'Approve or decide',
+        'view_sensitive' => 'Open sensitive documents',
+    ],
     'admin_permission' => [
         'suppliers' => 'Suppliers and verification',
         'users' => 'Users',

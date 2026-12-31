@@ -38,12 +38,13 @@ class DecideSupplierVerification
         }
 
         return DB::transaction(function () use ($profile, $status, $admin, $note): SupplierProfile {
-            $wasPending = $profile->verification_status === VerificationStatus::Pending;
+            $isFirstApproval = $status === VerificationStatus::Verified && $profile->first_verified_at === null;
 
             $profile->forceFill([
                 'verification_status' => $status,
                 'verification_note' => $note,
                 'verified_at' => $status === VerificationStatus::Verified ? now() : null,
+                'first_verified_at' => $isFirstApproval ? now() : $profile->first_verified_at,
                 'verified_by' => $admin->id,
             ])->save();
 
@@ -62,7 +63,7 @@ class DecideSupplierVerification
                 );
             }
 
-            if ($wasPending && $status === VerificationStatus::Verified) {
+            if ($isFirstApproval) {
                 $this->tellWaitingBuyers($profile);
             }
 
@@ -72,7 +73,8 @@ class DecideSupplierVerification
 
     /**
      * Buyers with an open public request in the new supplier's line of work
-     * hear, once each, that someone suitable has joined.
+     * hear, once each, that someone suitable has joined. A supplier approved
+     * again after a new review has not just joined.
      */
     private function tellWaitingBuyers(SupplierProfile $profile): void
     {

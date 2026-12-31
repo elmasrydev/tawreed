@@ -168,3 +168,15 @@ it('hides the checkout for an inactive plan', function (): void {
         ->get(route('supplier.subscription.checkout', $this->monthly))
         ->assertNotFound();
 });
+
+it('says at checkout that renewing early extends the running plan', function (): void {
+    $checkout = route('supplier.subscription.checkout', $this->monthly);
+    $this->actingAs($this->supplier)->get($checkout)->assertOk()->assertSee(__('subscription.checkout_note'));
+
+    $subscription = Subscription::factory()->create(['supplier_id' => $this->supplier->id, 'ends_at' => now()->addDays(12)]);
+
+    $this->get($checkout)
+        ->assertOk()
+        ->assertSee(__('subscription.checkout_renewal_note', ['date' => $subscription->ends_at->translatedFormat('j M Y')]))
+        ->assertDontSee(__('subscription.checkout_note'));
+});

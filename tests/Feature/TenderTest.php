@@ -7,6 +7,8 @@ use App\Filament\Resources\TenderApplications\Pages\ListTenderApplications;
 use App\Filament\Resources\Tenders\Pages\ListTenders;
 use App\Models\Category;
 use App\Models\Governorate;
+use App\Models\Payment;
+use App\Models\SupplierDocument;
 use App\Models\Tender;
 use App\Models\TenderApplication;
 use App\Models\User;
@@ -121,4 +123,36 @@ it('lets an admin move an application along and tells the supplier', function ()
 
     expect($application->fresh())->status->toBe(TenderApplicationStatus::UnderReview)->deposit_status->toBe(TenderDepositStatus::Received);
     Notification::assertSentTo($this->supplier, fn (PlatformNotification $sent): bool => $sent->event === 'tender_status_changed');
+});
+
+it('attaches approved documents from the profile without a new upload', function (): void {
+    $profile = $this->supplier->supplierProfile;
+    $attachFile = fn (SupplierDocument $document) => $document->addMedia(UploadedFile::fake()->create('registration.pdf', 50, 'application/pdf'))->toMediaCollection('file');
+    $approved = SupplierDocument::factory()->accepted()->for($profile)->create();
+    $unreviewed = SupplierDocument::factory()->for($profile)->create(['type' => 'tax_card']);
+    $foreign = SupplierDocument::factory()->accepted()->for(User::factory()->supplier()->create()->supplierProfile)->create();
+    collect([$approved, $unreviewed, $foreign])->each($attachFile);
+    $input = [...tenderInput($this->tender), 'documents' => []];
+
+    $this->actingAs($this->supplier)->get(route('supplier.tenders.apply', $this->tender))->assertOk()
+        ->assertSee('value="'.$approved->id.'"', false)
+        ->assertDontSee('value="'.$unreviewed->id.'"', false);
+    foreach ([$unreviewed, $foreign] as $document) {
+        $this->post(route('supplier.tenders.store', $this->tender), [...$input, 'saved_document_ids' => [$document->id]])
+            ->assertSessionHasErrors('saved_document_ids.0');
+    }
+    $this->post(route('supplier.tenders.store', $this->tender), [...$input, 'saved_document_ids' => [$approved->id]])
+        ->assertRedirect(route('supplier.tenders.index'));
+
+    $copy = TenderApplication::query()->sole()->getFirstMedia('documents');
+    expect($copy->disk)->toBe(config('filesystems.documents_disk'))
+        ->and($approved->fresh()->hasMedia('file'))->toBeTrue();
+});
+
+it('takes no deposit online while the payment rules await approval', function (): void {
+    $this->actingAs($this->supplier)->get(route('supplier.tenders.apply', $this->tender))->assertOk()->assertSee(__('tenders.deposit_hint'));
+    $this->post(route('supplier.tenders.store', $this->tender), tenderInput($this->tender))->assertRedirect(route('supplier.tenders.index'));
+
+    expect(Payment::query()->count())->toBe(0)
+        ->and(TenderApplication::query()->sole()->deposit_status)->toBe(TenderDepositStatus::Pending);
 });

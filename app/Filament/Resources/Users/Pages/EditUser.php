@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Actions\Admin\SaveUserAccount;
+use App\Enums\AdminAbility;
 use App\Filament\Resources\SupplierProfiles\SupplierProfileResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
@@ -26,6 +27,7 @@ class EditUser extends EditRecord
     {
         return [
             Action::make('editSupplierProfile')
+                ->authorize(fn (): bool => SupplierProfileResource::allows(AdminAbility::Edit))
                 ->label(__('admin.edit_supplier_profile'))
                 ->icon(Heroicon::OutlinedBuildingStorefront)
                 ->visible(fn (): bool => $this->record->supplierProfile !== null)

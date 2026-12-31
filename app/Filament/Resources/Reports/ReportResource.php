@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Reports;
 
 use App\Actions\Admin\RemoveContent;
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
@@ -99,6 +100,7 @@ class ReportResource extends Resource
             ])
             ->recordActions([
                 Action::make('remove')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.remove_content'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
@@ -108,6 +110,7 @@ class ReportResource extends Resource
                     ->action(fn (Report $record, array $data) => static::resolve($record, ReportStatus::Removed, $data['note'] ?? null)),
 
                 Action::make('dismiss')
+                    ->authorize(fn (): bool => self::allows(AdminAbility::Approve))
                     ->label(__('admin.dismiss'))
                     ->icon(Heroicon::OutlinedXMark)
                     ->color('gray')

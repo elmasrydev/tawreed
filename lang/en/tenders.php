@@ -30,5 +30,7 @@ return [
     'notes' => 'Notes',
     'documents' => 'Documents',
     'documents_hint' => 'PDF, JPG or PNG up to 10 MB each, :count files at most',
+    'saved_documents' => 'Saved documents',
+    'saved_documents_hint' => 'Attach approved documents from your profile',
     'send_application' => 'Send application',
 ];

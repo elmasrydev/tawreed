@@ -315,7 +315,12 @@
                                     <label class="btn btn-secondary btn-sm cursor-pointer">
                                         <x-lucide name="upload" :size="14" />
                                         {{ $document ? __('supplier.document_replace') : __('supplier.document_upload') }}
-                                        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" x-data x-on:change="$el.form.submit()">
+                                        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" x-data
+                                               @if ($verification === App\Enums\VerificationStatus::Verified && $document?->status === App\Enums\DocumentStatus::Accepted)
+                                                   x-on:change="confirm(@js(__('supplier.document_replace_confirm'))) ? $el.form.submit() : $el.value = ''"
+                                               @else
+                                                   x-on:change="$el.form.submit()"
+                                               @endif>
                                     </label>
                                 </form>
                                 @if ($document?->status === App\Enums\DocumentStatus::Rejected && $document->note)

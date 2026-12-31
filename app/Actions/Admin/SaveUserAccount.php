@@ -83,7 +83,7 @@ class SaveUserAccount
 
         $user->forceFill([
             'is_super_admin' => (bool) $data['is_super_admin'],
-            'admin_permissions' => array_values($data['admin_permissions'] ?? []),
+            'admin_role_id' => $data['is_super_admin'] ? null : ($data['admin_role_id'] ?? null),
         ]);
     }
 

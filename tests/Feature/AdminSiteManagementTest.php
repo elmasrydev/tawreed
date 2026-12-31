@@ -3,6 +3,7 @@
 use App\Enums\AdminPermission;
 use App\Enums\SubscriptionStatus;
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\VisitReport;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\ActivityLogs\Pages\ListActivityLogs;
@@ -20,6 +21,7 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\ActivityLog;
+use App\Models\AdminRole;
 use App\Models\Banner;
 use App\Models\Governorate;
 use App\Models\IndustrialZone;
@@ -31,9 +33,9 @@ use App\Models\SiteVisit;
 use App\Models\User;
 use App\Services\VisitRecorder;
 use Filament\Actions\Testing\TestAction;
-use Filament\Auth\Pages\Login;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -53,7 +55,7 @@ it('opens every admin screen for a super admin', function (string $url): void {
 
     $this->actingAs($this->admin)->get("/admin/{$url}")->assertOk();
 })->with([
-    '', 'banners', 'partnerships', 'initiatives', 'industrial-zones', 'products', 'plans', 'tenders',
+    '', 'banners', 'admin-roles', 'partnerships', 'initiatives', 'industrial-zones', 'products', 'plans', 'tenders',
     'tender-applications', 'activity-logs', 'visit-report', 'profile', 'users', 'subscriptions',
 ]);
 
@@ -75,11 +77,12 @@ it('keeps admin accounts out of reach of other admins', function (): void {
     $this->get(UserResource::getUrl('edit', ['record' => $this->admin]))->assertNotFound();
 });
 
-it('lets a super admin choose the sections of another admin', function (): void {
+it('lets a super admin choose the role of another admin', function (): void {
     $other = User::factory()->limitedAdmin()->create(['phone' => '01012345678']);
+    $role = AdminRole::factory()->create(['permissions' => ['tenders' => ['view'], 'content' => ['view']]]);
 
     Livewire::actingAs($this->admin)->test(EditUser::class, ['record' => $other->getRouteKey()])
-        ->fillForm(['is_super_admin' => false, 'admin_permissions' => ['tenders', 'content']])
+        ->fillForm(['is_super_admin' => false, 'admin_role_id' => $role->id])
         ->call('save')->assertHasNoFormErrors();
 
     expect($other->fresh()->hasAdminPermission(AdminPermission::Tenders))->toBeTrue()
@@ -221,14 +224,15 @@ it('logs what admins do, without secrets', function (): void {
 });
 
 it('lets an admin change their password only with the current one', function (): void {
+    Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
     $this->admin->update(['password' => 'Old-secret-1']);
-    $form = ['password' => 'New-secret-22', 'passwordConfirmation' => 'New-secret-22', 'email_notifications' => ['admin_rfq']];
+    $form = ['password' => 'violet-harbor-trumpet', 'passwordConfirmation' => 'violet-harbor-trumpet', 'email_notifications' => ['admin_rfq']];
 
     Livewire::actingAs($this->admin)->test(EditProfile::class)
         ->fillForm([...$form, 'currentPassword' => 'wrong'])->call('save')->assertHasFormErrors(['currentPassword'])
         ->fillForm([...$form, 'currentPassword' => 'Old-secret-1'])->call('save')->assertHasNoFormErrors();
 
-    expect(Hash::check('New-secret-22', $this->admin->fresh()->password))->toBeTrue()
+    expect(Hash::check('violet-harbor-trumpet', $this->admin->fresh()->password))->toBeTrue()
         ->and($this->admin->fresh()->muted_email_notifications)->toContain('admin_tender')->not->toContain('admin_rfq');
 });
 

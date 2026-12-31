@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AdminAbility;
 use App\Enums\AdminPermission;
 use App\Enums\NotificationType;
 use App\Enums\SubscriptionStatus;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -45,11 +47,18 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'role' => UserRole::class,
             'status' => UserStatus::class,
             'is_super_admin' => 'boolean',
-            'admin_permissions' => 'array',
             'muted_email_notifications' => 'array',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
         ];
+    }
+
+    /**
+     * What an admin who is not a super admin may do.
+     */
+    public function adminRole(): BelongsTo
+    {
+        return $this->belongsTo(AdminRole::class);
     }
 
     public function buyerProfile(): HasOne
@@ -211,12 +220,21 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     }
 
     /**
-     * Whether this admin may use a section of the panel.
+     * Whether this admin may do something in a section of the panel. An admin
+     * with no role may do nothing.
      */
-    public function hasAdminPermission(AdminPermission $permission): bool
+    public function hasAdminPermission(AdminPermission $permission, AdminAbility $ability = AdminAbility::View): bool
     {
         return $this->isAdmin()
-            && ($this->is_super_admin || in_array($permission->value, $this->admin_permissions ?? [], true));
+            && ($this->is_super_admin || ($this->adminRole?->allows($permission, $ability) ?? false));
+    }
+
+    /**
+     * Whether the second sign-in step, which every admin must have, is set up.
+     */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return filled($this->app_authentication_secret);
     }
 
     public function isSuperAdmin(): bool

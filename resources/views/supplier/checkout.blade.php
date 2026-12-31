@@ -60,7 +60,9 @@
 
                 <button type="submit" class="btn btn-accent mt-1 h-11 w-full">{{ $plan->isFree() ? __('subscription.start_free') : __('subscription.confirm_order') }}</button>
                 @unless ($plan->isFree())
-                    <p class="text-xs text-gray-500">{{ __('subscription.checkout_note') }}</p>
+                    <p class="text-xs text-gray-500">{{ $account['subscription']
+                        ? __('subscription.checkout_renewal_note', ['date' => $account['subscription']->ends_at->translatedFormat('j M Y')])
+                        : __('subscription.checkout_note') }}</p>
                 @endunless
             </div>
         </form>

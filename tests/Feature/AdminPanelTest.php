@@ -7,6 +7,7 @@ use App\Enums\SupplierDocumentType;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Enums\VerificationStatus;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Filament\Resources\Reports\Pages\ListReports;
 use App\Filament\Resources\Subscriptions\Pages\ListSubscriptions;
@@ -25,7 +26,7 @@ use App\Models\SupplierDocument;
 use App\Models\SupplierProfile;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
-use Filament\Auth\Pages\Login;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -44,7 +45,9 @@ it('signs an admin in through the panel login form', function (): void {
     Livewire::test(Login::class)
         ->fillForm(['email' => 'admin@example.test', 'password' => 'password'])
         ->call('authenticate')
-        ->assertHasNoFormErrors();
+        ->assertHasNoFormErrors()
+        ->set('data.multiFactor.app.code', AppAuthentication::make()->getCurrentCode($admin))
+        ->call('authenticate');
 
     $this->assertAuthenticatedAs($admin);
 });

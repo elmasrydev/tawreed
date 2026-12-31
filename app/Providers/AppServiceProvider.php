@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SmsSender;
+use App\Models\AdminRole;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\IndustrialZone;
@@ -25,8 +26,13 @@ use App\Observers\AdminActivityObserver;
 use App\Services\Payment\FakePaymentGateway;
 use App\Services\Payment\PaymobGateway;
 use App\Services\Sms\LogSmsSender;
+use Filament\Auth\MultiFactor\Http\Middleware\EnsureMultiFactorAuthenticationIsEnabled;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,11 +42,13 @@ class AppServiceProvider extends ServiceProvider
      * @var list<class-string<Model>>
      */
     private const AUDITED_MODELS = [
-        Banner::class, Category::class, IndustrialZone::class, Initiative::class, Partnership::class,
+        AdminRole::class, Banner::class, Category::class, IndustrialZone::class, Initiative::class, Partnership::class,
         Plan::class, Product::class, Quote::class, Report::class, Rfq::class, Subscription::class,
         SupplierDocument::class, SupplierProfile::class, Tender::class, TenderApplication::class,
         Testimonial::class, User::class,
     ];
+
+    private const LEAK_CHECK_TIMEOUT_SECONDS = 5;
 
     /**
      * Register any application services.
@@ -48,6 +56,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SmsSender::class, LogSmsSender::class);
+
+        // An outage of the leaked-password service must not hang the form.
+        $this->app->extend(UncompromisedVerifier::class, fn (): UncompromisedVerifier => new NotPwnedVerifier(
+            $this->app->make(HttpFactory::class),
+            self::LEAK_CHECK_TIMEOUT_SECONDS,
+        ));
 
         $this->app->bind(PaymentGateway::class, function (): PaymentGateway {
             $paymob = config('services.paymob');
@@ -74,5 +88,9 @@ class AppServiceProvider extends ServiceProvider
         foreach (self::AUDITED_MODELS as $model) {
             $model::observe(AdminActivityObserver::class);
         }
+
+        // Keeps the two-factor check on every action of an open admin page,
+        // not only when the page loads.
+        Livewire::addPersistentMiddleware([EnsureMultiFactorAuthenticationIsEnabled::class]);
     }
 }
