@@ -82,7 +82,7 @@ class Rfq extends Model implements HasMedia
 
     /**
      * The one supplier this request is addressed to, or null when it is open
-     * to every matching supplier.
+     * to every supplier.
      */
     public function targetSupplier(): BelongsTo
     {
@@ -257,11 +257,23 @@ class Rfq extends Model implements HasMedia
     }
 
     /**
-     * Requests in the supplier's categories and coverage governorates: the
-     * only ones they see in the feed and may quote. A supplier with no
-     * categories on file is matched on coverage alone. A request addressed to
-     * one supplier reaches that supplier whatever their categories, and nobody
-     * else.
+     * Requests the supplier may browse and quote: every public one, whatever
+     * its category or governorate, and those addressed to them alone.
+     */
+    #[Scope]
+    protected function visibleToSupplier(Builder $query, User $supplier): void
+    {
+        $query->where(fn (Builder $either) => $either
+            ->whereNull('target_supplier_id')
+            ->orWhere('target_supplier_id', $supplier->id));
+    }
+
+    /**
+     * Requests in the supplier's line of work: their categories and coverage
+     * governorates. This decides who is notified, not what a supplier may see
+     * or quote. A supplier with no categories on file is matched on coverage
+     * alone. A request addressed to one supplier matches that supplier
+     * whatever their categories, and nobody else.
      */
     #[Scope]
     protected function matchingSupplier(Builder $query, ?SupplierProfile $profile): void
@@ -283,14 +295,6 @@ class Rfq extends Model implements HasMedia
                     fn (Builder $inner) => $inner->whereIn('category_id', $categoryIds)->orWhereIn('subcategory_id', $categoryIds)
                 ))
                 ->when($governorateIds !== [], fn (Builder $query) => $query->whereIn('governorate_id', $governorateIds))));
-    }
-
-    /**
-     * Whether the request falls inside the supplier's categories and coverage.
-     */
-    public function matchesSupplier(?SupplierProfile $profile): bool
-    {
-        return self::query()->whereKey($this->getKey())->matchingSupplier($profile)->exists();
     }
 
     /**

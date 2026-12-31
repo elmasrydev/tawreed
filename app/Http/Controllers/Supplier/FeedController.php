@@ -18,7 +18,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class FeedController extends Controller
 {
     /**
-     * The anonymised request feed, limited to requests in the supplier's
+     * The anonymised feed of every open request, whatever the supplier's own
      * categories and coverage. Buyer identity is stripped by the view model
      * before anything reaches a template.
      */
@@ -28,7 +28,7 @@ class FeedController extends Controller
 
         $rfqs = Rfq::query()
             ->browsable()
-            ->matchingSupplier($supplier->supplierProfile)
+            ->visibleToSupplier($supplier)
             ->notPostedByLinkedAccountOf($supplier)
             ->with([...AnonymousRfq::RELATIONS, 'quotes' => $this->ownQuotesOnly($supplier)])
             ->when($request->integer('category'), fn ($query, int $id) => $query->where('category_id', $id))
@@ -42,7 +42,7 @@ class FeedController extends Controller
             'rfqs' => $rfqs,
             'items' => $rfqs->map(fn (Rfq $rfq): AnonymousRfq => AnonymousRfq::make($rfq, $supplier)),
             'categories' => Category::query()->main()->get(),
-            'categoryCounts' => Rfq::query()->browsable()->matchingSupplier($supplier->supplierProfile)->notPostedByLinkedAccountOf($supplier)
+            'categoryCounts' => Rfq::query()->browsable()->visibleToSupplier($supplier)->notPostedByLinkedAccountOf($supplier)
                 ->selectRaw('category_id, count(*) as total')
                 ->groupBy('category_id')
                 ->pluck('total', 'category_id'),
@@ -115,14 +115,6 @@ class FeedController extends Controller
 
         if ($rfq->isPostedByLinkedAccountOf($supplier)) {
             return ['message' => __('supplier.gate_own_request'), 'action' => __('supplier.browse_open_rfqs'), 'url' => route('supplier.feed')];
-        }
-
-        if (! $rfq->matchesSupplier($supplier->supplierProfile)) {
-            return [
-                'message' => __('supplier.gate_out_of_scope'),
-                'action' => __('supplier.gate_out_of_scope_action'),
-                'url' => route('supplier.account', ['tab' => 'coverage']),
-            ];
         }
 
         return ['message' => __('quote.closed'), 'action' => null, 'url' => null];
