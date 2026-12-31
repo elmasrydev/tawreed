@@ -34,13 +34,13 @@ function pendingSupplier(): User
         ->create(['role' => UserRole::Supplier]);
 }
 
-it('counts only open requests in the supplier categories and coverage on the dashboard', function (): void {
+it('counts every open request on the dashboard, whatever the supplier categories and coverage', function (): void {
     $this->supplier->supplierProfile->categories()->attach($this->beverages);
     $this->supplier->supplierProfile->governorates()->attach($this->cairo);
 
     Rfq::factory()->create(['title' => 'Matching espresso', 'category_id' => $this->beverages->id, 'governorate_id' => $this->cairo->id]);
-    Rfq::factory()->create(['title' => 'Wrong area espresso', 'category_id' => $this->beverages->id, 'governorate_id' => $this->giza->id]);
-    Rfq::factory()->create(['title' => 'Wrong category cement', 'category_id' => $this->cement->id, 'governorate_id' => $this->cairo->id]);
+    Rfq::factory()->create(['title' => 'Other area espresso', 'category_id' => $this->beverages->id, 'governorate_id' => $this->giza->id]);
+    Rfq::factory()->create(['title' => 'Other category cement', 'category_id' => $this->cement->id, 'governorate_id' => $this->cairo->id]);
     Rfq::factory()->expired()->create(['category_id' => $this->beverages->id, 'governorate_id' => $this->cairo->id]);
 
     $this->supplier->update(['locale' => 'en']);
@@ -48,13 +48,11 @@ it('counts only open requests in the supplier categories and coverage on the das
     $this->actingAs($this->supplier)
         ->get(route('supplier.dashboard'))
         ->assertOk()
-        ->assertSee('1 open RFQ matches your categories and areas')
-        ->assertSee('Matching espresso')
-        ->assertDontSee('Wrong area espresso')
-        ->assertDontSee('Wrong category cement');
+        ->assertSee('3 open RFQs')
+        ->assertSee(['Matching espresso', 'Other area espresso', 'Other category cement']);
 });
 
-it('matches on coverage alone when the supplier has no categories', function (): void {
+it('shows requests from every governorate when the supplier has no categories', function (): void {
     $this->supplier->supplierProfile->governorates()->attach($this->cairo);
 
     Rfq::factory()->create(['title' => 'Cairo cement', 'category_id' => $this->cement->id, 'governorate_id' => $this->cairo->id]);
@@ -62,8 +60,7 @@ it('matches on coverage alone when the supplier has no categories', function ():
 
     $this->actingAs($this->supplier)
         ->get(route('supplier.dashboard'))
-        ->assertSee('Cairo cement')
-        ->assertDontSee('Giza cement');
+        ->assertSee(['Cairo cement', 'Giza cement']);
 });
 
 it('derives the win rate and won value from decided quotes only', function (): void {

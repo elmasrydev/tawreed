@@ -228,7 +228,7 @@ class SupplierProfile extends Model implements HasMedia
     }
 
     /**
-     * Suppliers a request should reach: the one it is addressed to, or for a
+     * Suppliers to notify about a request: the one it is addressed to, or for a
      * public request everyone whose categories and coverage fit. The mirror
      * of Rfq::matchingSupplier().
      */

@@ -59,8 +59,9 @@ class RfqPolicy
 
     /**
      * Verified suppliers with an active subscription may quote an open
-     * request in their categories and coverage that they have not quoted
-     * before, and never one posted from their own buyer account.
+     * request in any category or governorate that they have not quoted before,
+     * but never one addressed to another supplier or posted from their own
+     * buyer account.
      */
     public function quote(User $user, Rfq $rfq): bool
     {
@@ -68,7 +69,7 @@ class RfqPolicy
             return false;
         }
 
-        if (! $rfq->acceptsQuotes() || ! $rfq->matchesSupplier($user->supplierProfile)) {
+        if (! $rfq->acceptsQuotes() || ! $rfq->isVisibleToSupplier($user)) {
             return false;
         }
 

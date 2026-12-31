@@ -22,7 +22,7 @@
             <p class="mt-0.5 text-sm text-gray-500">
                 {{ now()->translatedFormat('l j F Y') }}
                 ·
-                {{ trans_choice('supplier.dashboard_matching', $matchingCount, ['count' => $matchingCount]) }}
+                {{ trans_choice('supplier.dashboard_open_rfqs', $openCount, ['count' => $openCount]) }}
             </p>
         </div>
 
@@ -79,9 +79,9 @@
 
         {{-- KPIs --}}
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <x-kpi-card :label="__('supplier.kpi_matching')" :value="number_format($matchingCount)"
-                        :delta="trans_choice('supplier.kpi_new_today', $matchingToday, ['count' => $matchingToday])"
-                        :delta-tone="$matchingToday > 0 ? 'success' : 'muted'"
+            <x-kpi-card :label="__('supplier.kpi_open_rfqs')" :value="number_format($openCount)"
+                        :delta="trans_choice('supplier.kpi_new_today', $openToday, ['count' => $openToday])"
+                        :delta-tone="$openToday > 0 ? 'success' : 'muted'"
                         icon="file-text" icon-tone="info" :href="route('supplier.feed')" />
 
             <x-kpi-card :label="__('supplier.kpi_submitted')" :value="number_format($stats['submittedThisMonth'])"
@@ -100,7 +100,7 @@
         </div>
 
         <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-            {{-- New matching requests --}}
+            {{-- New requests --}}
             <section class="flex min-w-0 flex-col gap-3">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="card-title">
@@ -113,7 +113,7 @@
                 @forelse ($newRfqs as $item)
                     <x-supplier.rfq-card :item="$item" />
                 @empty
-                    <x-empty-state icon="search" :title="__('supplier.no_matching_title')" :body="__('supplier.no_matching_body')">
+                    <x-empty-state icon="search" :title="__('supplier.no_open_rfqs_title')" :body="__('supplier.no_open_rfqs_body')">
                         <a href="{{ route('supplier.feed') }}" wire:navigate class="btn btn-secondary btn-sm">{{ __('supplier.browse_all') }}</a>
                     </x-empty-state>
                 @endforelse

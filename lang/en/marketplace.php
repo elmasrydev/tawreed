@@ -94,7 +94,7 @@ return [
     'remove_catalog' => 'Remove catalogue',
     'addressed_to_you' => 'Addressed to you',
     'rfq_goes_to' => 'This request goes to :company only.',
-    'make_public' => 'Open it to all suitable suppliers',
+    'make_public' => 'Open it to all suppliers',
     'target_unavailable' => 'The company you addressed is not available now. Open the request to all suppliers to continue.',
     'product_unavailable' => 'This product is no longer available. You can post a public request.',
     'own_product' => 'You cannot request a quote from your own company.',

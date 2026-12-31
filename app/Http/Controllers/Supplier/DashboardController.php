@@ -20,9 +20,9 @@ class DashboardController extends Controller
         $supplier = $request->user();
         $profile = $supplier->supplierProfile->load(['categories', 'governorates']);
 
-        $matching = Rfq::query()->browsable()->matchingSupplier($profile)->notPostedByLinkedAccountOf($supplier);
+        $openRfqs = Rfq::query()->browsable()->visibleToSupplier($supplier)->notPostedByLinkedAccountOf($supplier);
 
-        $newRfqs = (clone $matching)
+        $newRfqs = (clone $openRfqs)
             ->with([...AnonymousRfq::RELATIONS, 'quotes' => fn (HasMany $query) => $query->where('supplier_id', $supplier->id)])
             ->latest('published_at')
             ->latest('id')
@@ -43,8 +43,8 @@ class DashboardController extends Controller
             'supplier' => $supplier,
             'profile' => $profile,
             'account' => ShellState::supplierAccount($supplier),
-            'matchingCount' => (clone $matching)->count(),
-            'matchingToday' => (clone $matching)->where('published_at', '>=', today())->count(),
+            'openCount' => (clone $openRfqs)->count(),
+            'openToday' => (clone $openRfqs)->where('published_at', '>=', today())->count(),
             'stats' => $this->quoteStats($supplier),
             'newRfqs' => $newRfqs,
             'recentQuotes' => $recentQuotes,

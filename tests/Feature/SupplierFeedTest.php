@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Enums\VatMode;
+use App\Events\RfqPublished;
 use App\Models\BusinessType;
 use App\Models\Category;
 use App\Models\Governorate;
@@ -9,8 +11,12 @@ use App\Models\Rfq;
 use App\Models\Subscription;
 use App\Models\SupplierProfile;
 use App\Models\User;
+use App\Notifications\PlatformNotification;
 use App\ViewModels\AnonymousRfq;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     seedReferenceData();
@@ -109,7 +115,7 @@ it('filters the feed by category and governorate', function (): void {
         ->assertDontSee('Espresso beans');
 });
 
-it('lists only requests in the supplier categories and coverage areas', function (): void {
+it('lists requests outside the supplier categories and coverage areas', function (): void {
     $stationery = Category::where('slug', 'stationery')->firstOrFail();
     $beverages = Category::where('slug', 'beverages')->firstOrFail();
     $cairo = Governorate::where('slug', 'cairo')->firstOrFail();
@@ -121,36 +127,73 @@ it('lists only requests in the supplier categories and coverage areas', function
     Rfq::factory()->create(['title' => 'Printed notebooks', 'category_id' => $stationery->id, 'governorate_id' => $cairo->id]);
     Rfq::factory()->create(['title' => 'Giza notebooks', 'category_id' => $stationery->id, 'governorate_id' => $giza->id]);
     Rfq::factory()->create(['title' => 'Cairo coffee beans', 'category_id' => $beverages->id, 'governorate_id' => $cairo->id]);
+    Rfq::factory()->create(['title' => 'Addressed to a rival', 'category_id' => $stationery->id, 'governorate_id' => $cairo->id, 'target_supplier_id' => User::factory()->supplier()->create()->id]);
 
     $this->actingAs($this->supplier)
         ->get(route('supplier.feed'))
         ->assertOk()
-        ->assertSee('Printed notebooks')
-        ->assertDontSee('Giza notebooks')
-        ->assertDontSee('Cairo coffee beans');
+        ->assertSee(['Printed notebooks', 'Giza notebooks', 'Cairo coffee beans', $beverages->name])
+        ->assertDontSee('Addressed to a rival')
+        ->assertViewHas('categoryCounts', fn (Collection $counts): bool => $counts[$stationery->id] === 2 && $counts[$beverages->id] === 1);
+
+    expect($this->supplier->supplierProfile->categories()->pluck('categories.id')->all())->toBe([$stationery->id]);
 });
 
-it('refuses a quote on a request outside the supplier categories or coverage', function (): void {
+it('accepts a quote on a request outside the supplier categories and coverage', function (): void {
+    $this->supplier->supplierProfile->categories()->attach(Category::where('slug', 'stationery')->firstOrFail());
+    $this->supplier->supplierProfile->governorates()->attach(Governorate::where('slug', 'cairo')->firstOrFail());
+
+    $rfq = Rfq::factory()->create([
+        'category_id' => Category::where('slug', 'beverages')->value('id'),
+        'governorate_id' => Governorate::where('slug', 'giza')->value('id'),
+    ]);
+
+    expect(Gate::forUser($this->supplier)->allows('quote', $rfq))->toBeFalse();
+
+    Subscription::factory()->create(['supplier_id' => $this->supplier->id]);
+    $this->supplier = $this->supplier->fresh();
+
+    $this->actingAs($this->supplier)->get(route('supplier.rfqs.show', $rfq))->assertOk()->assertSeeLivewire('supplier.submit-quote');
+
+    Livewire::test('supplier.submit-quote', ['rfq' => $rfq])
+        ->set([
+            'unit_price' => '185',
+            'total_price' => '92500',
+            'min_order_qty' => '100',
+            'vat_mode' => VatMode::Included->value,
+            'delivery_cost' => '0',
+            'expected_delivery_date' => now()->addWeeks(2)->toDateString(),
+            'validity_days' => '10',
+            'payment_terms' => '50% upfront',
+        ])
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect($rfq->quotes()->where('supplier_id', $this->supplier->id)->exists())->toBeTrue();
+});
+
+it('refuses a quote on a request addressed to another supplier', function (): void {
+    Subscription::factory()->create(['supplier_id' => $this->supplier->id]);
+    $rfq = Rfq::factory()->create(['target_supplier_id' => User::factory()->supplier()->create()->id]);
+
+    expect(Gate::forUser($this->supplier)->allows('quote', $rfq))->toBeFalse();
+});
+
+it('notifies only suppliers whose categories and coverage fit a new request', function (): void {
+    Notification::fake();
     $stationery = Category::where('slug', 'stationery')->firstOrFail();
-    $beverages = Category::where('slug', 'beverages')->firstOrFail();
     $cairo = Governorate::where('slug', 'cairo')->firstOrFail();
-    $giza = Governorate::where('slug', 'giza')->firstOrFail();
 
     $this->supplier->supplierProfile->categories()->attach($stationery);
     $this->supplier->supplierProfile->governorates()->attach($cairo);
-    Subscription::factory()->create(['supplier_id' => $this->supplier->id]);
+    $unrelated = User::factory()->supplier()->create();
+    $unrelated->supplierProfile->categories()->attach(Category::where('slug', 'beverages')->firstOrFail());
+    $unrelated->supplierProfile->governorates()->attach($cairo);
 
-    $matching = Rfq::factory()->create(['category_id' => $stationery->id, 'governorate_id' => $cairo->id]);
-    $outOfScope = Rfq::factory()->create(['category_id' => $beverages->id, 'governorate_id' => $giza->id]);
+    RfqPublished::dispatch(Rfq::factory()->create(['category_id' => $stationery->id, 'governorate_id' => $cairo->id]));
 
-    expect(Gate::forUser($this->supplier)->allows('quote', $matching))->toBeTrue()
-        ->and(Gate::forUser($this->supplier)->allows('quote', $outOfScope))->toBeFalse();
-
-    $this->actingAs($this->supplier)
-        ->get(route('supplier.rfqs.show', $outOfScope))
-        ->assertOk()
-        ->assertDontSeeLivewire('supplier.submit-quote')
-        ->assertSee(__('supplier.gate_out_of_scope'), false);
+    Notification::assertSentTo($this->supplier, fn (PlatformNotification $sent): bool => $sent->event === 'rfq_matching');
+    Notification::assertNotSentTo($unrelated, PlatformNotification::class);
 });
 
 it('lets only a verified, subscribed supplier quote an open request', function (): void {
